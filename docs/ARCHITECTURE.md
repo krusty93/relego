@@ -160,7 +160,7 @@ alarm against the interval the server reports. `GET /status.kindleCloud` derives
 stored columns rather than from scheduler state.
 
 **Region allowlist.** `ParseProfile` carries the validated regions. There is no free-text host
-anywhere: the extension offers the eight validated regions as a fixed list, and the server validates
+anywhere: the extension offers the twelve validated regions as a fixed list, and the server validates
 the chosen region against the provider's profile. `RegionDisclosure` states that only the allowlisted
 hosts are supported and is shown verbatim wherever the region list appears.
 
@@ -212,7 +212,7 @@ see [VERSIONING.md](../VERSIONING.md)).
   commands. The server stores the desired interval and returns it; it never schedules a routine sync.
 - **Permissions**: `manifest.json` grants **no host at install**. The user grants the Amazon hosts
   explicitly through `optional_host_permissions`, and only allowlisted hosts are ever requested.
-- **Regions**: the eight validated Amazon regions are offered as a fixed list; there is no free-text
+- **Regions**: the twelve validated Amazon regions are offered as a fixed list; there is no free-text
   host input, and the server re-validates the selection.
 - **Distribution**: two builds from one source. Chrome/Edge ship the MV3 module service worker;
   Firefox does not support `background.service_worker`, so its variant uses a classic event page

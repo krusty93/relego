@@ -84,7 +84,7 @@ Chrome does not read SVG icons.
 
 ## Choosing a region
 
-The toolbar popup is the only place a region is chosen. It offers the eight validated regions as a
+The toolbar popup is the only place a region is chosen. It offers the twelve validated regions as a
 fixed list — there is no free-text host field anywhere in the extension — and it asks for host access
 only for the region selected, at the moment the user saves. A denied prompt, or a server call that
 fails, leaves the connection reading the region it already read. The popup shows the connection state

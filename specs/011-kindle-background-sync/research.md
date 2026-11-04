@@ -12,7 +12,8 @@ schedule) are superseded. **Revision 4 (2026-10-09)** expands the region allowli
 eight validated regions (US, CA, UK, DE, FR, IT, ES, BR) and records Denmark/Ireland/Poland as not
 offered (no dedicated notebook host validated); Japan/China stay excluded. Also (2026-10-09)
 `ICloudSyncProvider` moved from `Relego.Core/Sources` to `Relego.Server/Sync/` per user decision
-(the CLI never needs it); `Relego.Core` keeps only the shared `Sync*` DTOs.
+(the CLI never needs it); `Relego.Core` keeps only the shared `Sync*` DTOs. **Revision 5 (2026-11-05)**
+expands R9 again, from eight to twelve validated regions (adds AU, IN, MX, NL).
 
 ## R1. How do established products sync Kindle cloud highlights?
 
@@ -205,7 +206,7 @@ The reminder is cleared and the quiet period resets when new Kindle cloud conten
 works while the server is running (NFR-11); a stopped server catches up at next start.
 Threshold is a provider-declared constant (45), not user-configurable in this feature.
 
-## R9. Regional Amazon Kindle Notebook hosts (revised 2026-10-09)
+## R9. Regional Amazon Kindle Notebook hosts (revised 2026-11-05)
 
 **Evidence**: Readwise's Kindle import documentation states most international Amazon domains
 work, while **amazon.co.jp and amazon.cn are incompatible**. Direct unauthenticated checks
@@ -218,6 +219,13 @@ checks found **no dedicated host** for Denmark (`amazon.dk` redirects to amazon.
 `read.amazon.ie` does not resolve) or Poland (`read.amazon.pl`/`czytaj.amazon.pl` do not resolve;
 `/notebook` 404s). These confirm host existence and sign-in redirect only; per-region authenticated
 parsing is validated with fixtures at implementation (task obligation), not assumed.
+
+A second round of the same probe (2026-11-05) found four more hosts answering the identical
+criterion: `read.amazon.com.au`→amazon.com.au, `read.amazon.in`→amazon.in,
+`leer.amazon.com.mx`→amazon.com.mx and `lezen.amazon.nl`→amazon.nl. `read.amazon.com.mx` and
+`read.amazon.nl` answer `301` to the localized `leer.`/`lezen.` hosts, so the localized hosts are the
+allowlisted ones. The root path of every host — including the original eight — redirects to
+`/kindle-library/not-supported`, so only `/notebook` discriminates.
 
 **Decision**: A **finite region profile allowlist** lives in the versioned parse profile (the
 provider's `ParseProfile` in `Relego.Server/Sync/`, mirrored in the extension's bundled profile and
@@ -233,9 +241,12 @@ checked by a parity test):
 | `it` | Italy | `leggi.amazon.it` | `www.amazon.it` |
 | `es` | Spain | `leer.amazon.es` | `www.amazon.es` |
 | `br` | Brazil | `ler.amazon.com.br` | `www.amazon.com.br` |
+| `au` | Australia | `read.amazon.com.au` | `www.amazon.com.au` |
+| `in` | India | `read.amazon.in` | `www.amazon.in` |
+| `mx` | Mexico | `leer.amazon.com.mx` | `www.amazon.com.mx` |
+| `nl` | Netherlands | `lezen.amazon.nl` | `www.amazon.nl` |
 
-- Excluded explicitly: Japan and China (documented incompatible) and Denmark, Ireland and Poland (no dedicated notebook host validated on 2026-10-09). Not offered: any region not yet
-  validated; adding one = profile entry + fixtures + parity test, not an architectural change.
+- Not offered: any region not yet validated; adding one = profile entry + fixtures + parity test, not an architectural change.
 - **No arbitrary host entry** anywhere. Pair/update APIs carry a region **ID** only; the server
   validates against the allowlist and derives the host (never trusts a client-supplied host).
   Unknown/excluded IDs → 422 listing supported IDs. **Disclosure (FR-030)**: the web page, extension
@@ -336,7 +347,7 @@ token revocation = disconnect.
   that the server registers **no** Quartz job/trigger for routine sync (only the reminder job), that
   extension-initiated `scheduled` job starts are accepted and a second concurrent start returns the
   existing job, and that `nextSyncDueAt` is display-only.
-- Region: allowlist parity test (Core profile ⇄ extension profile) over the eight regions, 422 for `jp`/`cn`/`dk`/`ie`/`pl`/unknown/host-shaped input.
+- Region: allowlist parity test (Core profile ⇄ extension profile) over the twelve regions, 422 for unknown or host-shaped input.
 - Regression: existing Kindle/Kobo source tests and `/imports` tests must stay green.
 
 ## R16. Sync frequency: the extension owns routine sync timing (FR-025–FR-029)

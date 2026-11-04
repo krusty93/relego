@@ -140,7 +140,7 @@ describe("region options", () => {
   it("offers exactly the bundled allowlist, in allowlist order", () => {
     const options = regionOptions();
 
-    expect(options).toHaveLength(8);
+    expect(options).toHaveLength(12);
     expect(options.map((option) => option.value)).toEqual(
       REGIONS.map((option) => option.id),
     );
@@ -164,7 +164,20 @@ describe("region options", () => {
   it("never offers a host as a value, so no host can be selected", () => {
     const values = regionOptions().map((option) => option.value);
 
-    expect(values).toEqual(["us", "ca", "uk", "de", "fr", "it", "es", "br"]);
+    expect(values).toEqual([
+      "us",
+      "ca",
+      "uk",
+      "de",
+      "fr",
+      "it",
+      "es",
+      "br",
+      "au",
+      "in",
+      "mx",
+      "nl",
+    ]);
     expect(
       values.some((value) => value.includes(".") || value.includes("/")),
     ).toBe(false);

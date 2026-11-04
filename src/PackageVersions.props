@@ -3,8 +3,8 @@
   <PropertyGroup>
     <RelegoCoreVersion>0.10.1</RelegoCoreVersion>
     <RelegoCliVersion>0.17.1</RelegoCliVersion>
-    <RelegoServerVersion>0.20.6</RelegoServerVersion>
-    <RelegoExtensionVersion>0.1.2</RelegoExtensionVersion>
+    <RelegoServerVersion>0.21.0</RelegoServerVersion>
+    <RelegoExtensionVersion>0.2.0</RelegoExtensionVersion>
     <PollyVersion>8.6.6</PollyVersion>
     <MicrosoftDataSqliteVersion>10.0.5</MicrosoftDataSqliteVersion>
   </PropertyGroup>

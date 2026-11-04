@@ -12,9 +12,11 @@
 
 Deliver Kindle cloud highlight sync the way the documented established product (Readwise) does:
 a **Relego browser extension** (Chrome + Firefox, Manifest V3) running in the user's own browser
-reads the Kindle Notebook of the user's selected, allowlisted region (one of eight validated regions:
+reads the Kindle Notebook of the user's selected, allowlisted region (one of twelve validated regions:
 US `read.amazon.com`, Canada `read.amazon.ca`, UK `read.amazon.co.uk`, Germany `lesen.amazon.de`,
-France `lire.amazon.fr`, Italy `leggi.amazon.it`, Spain `leer.amazon.es`, Brazil `ler.amazon.com.br`) while the user is signed in **on Amazon's own page**, and pushes
+France `lire.amazon.fr`, Italy `leggi.amazon.it`, Spain `leer.amazon.es`, Brazil `ler.amazon.com.br`,
+Australia `read.amazon.com.au`, India `read.amazon.in`, Mexico `leer.amazon.com.mx`, Netherlands
+`lezen.amazon.nl`) while the user is signed in **on Amazon's own page**, and pushes
 parsed highlights to the user's Relego server. **The extension owns routine sync timing** with a
 browser alarm whose period is the user-chosen frequency (15 min … 24 h, default 6 h); a separate
 fixed 60-second **heartbeat** alarm only reports liveness and fetches user-requested commands and the
@@ -51,7 +53,7 @@ email ingestion.
 
 **Constraints**: no Amazon credentials/cookies/page HTML leave the browser; non-destructive inserts only; unauthenticated management API per ADR-004 (extension channel uses a Relego pairing token only); automatic work only while server + browser run (FR-012)
 
-**Scale/Scope**: single implicit user today, `user_id` on all new tables; one provider (`kindle-cloud`), eight validated hosts (US, CA, UK, DE, FR, IT, ES, BR); Japan/China excluded as incompatible and Denmark/Ireland/Poland not offered (no validated host); no arbitrary host input
+**Scale/Scope**: single implicit user today, `user_id` on all new tables; one provider (`kindle-cloud`), twelve validated hosts (US, CA, UK, DE, FR, IT, ES, BR, AU, IN, MX, NL); other regions are not offered until validated; no arbitrary host input
 
 ## Constitution Check
 
@@ -92,7 +94,7 @@ requirement was dropped or added; all FR-001–FR-019 trace below.
 | FR-016 | `ICloudSyncProvider` (in `Relego.Server/Sync`) + one DI registration; no enum; not placed in Core since the CLI does not need it |
 | FR-018 | Not implemented |
 | FR-019 | Provider constant 45 days |
-| FR-020–FR-024, FR-030, FR-031 | Region allowlist in `ParseProfile` (eight validated regions: US/CA/UK/DE/FR/IT/ES/BR), IDs only, server-derived host, extension-only selection, optional per-host permission, `PUT region`, read-only web display, "only validated hosts supported" disclosure; DK/IE/PL and JP/CN not offered |
+| FR-020–FR-024, FR-030, FR-031 | Region allowlist in `ParseProfile` (twelve validated regions: US/CA/UK/DE/FR/IT/ES/BR/AU/IN/MX/NL), IDs only, server-derived host, extension-only selection, optional per-host permission, `PUT region`, read-only web display, "only validated hosts supported" disclosure; other regions not offered until validated |
 | FR-025, FR-028 | `sync_interval_minutes` (ten values, default 60) stored/returned by server; web selector; `PUT schedule` |
 | FR-026, FR-027, FR-029 | Extension-owned `kindle-sync` alarm (= frequency, recreated on start/change); fixed 60 s `kindle-heartbeat`; single-flight + idempotent `POST /jobs`; no server routine schedule, Quartz reminder only |
 
@@ -102,7 +104,7 @@ requirement was dropped or added; all FR-001–FR-019 trace below.
 |---|----------|----------------------|
 | D1 | Pairing token for the extension channel vs. none (trusted-LAN only) | Token (hashed, revocable) |
 | D2 | Reminder channel | In-app always; email also when SMTP + delivery email configured |
-| D3 | Launch regions | **US, CA, UK, DE, FR, IT, ES, BR** allowlist (eight hosts validated per R9 on 2026-10-09); Japan/China excluded (documented incompatible); Denmark/Ireland/Poland not offered (no dedicated notebook host validated); others unsupported until validated |
+| D3 | Launch regions | **US, CA, UK, DE, FR, IT, ES, BR, AU, IN, MX, NL** allowlist (twelve hosts validated per R9 on 2026-10-09 and 2026-11-05); others unsupported until validated |
 | D4 | Extension distribution | Build artifacts for Chrome/Firefox attached to releases + unpacked/dev install docs; store listing is a release-process follow-up |
 | D5 | Pairing UX | Manual paste of server URL + code (no web→extension handoff) |
 | D6 | Navigation | New top-level **Sync** route |
@@ -179,5 +181,5 @@ shared `Sync*` DTOs.
   release packaging.
 - Known residual risks (disclosed, not hidden): Amazon page changes (mitigated by FR-007
   failure reporting), cross-source duplicate when truncation/title differences defeat text dedup,
-  regional hosts for markets without a dedicated notebook (only the eight allowlisted hosts are supported and disclosed as such; DK/IE/PL and JP/CN are not offered), best-effort cadence
+  regional hosts for markets without a dedicated notebook (only the twelve allowlisted hosts are supported and disclosed as such; other regions are not offered), best-effort cadence
   (alarm delay, closed/sleeping browser, frequency applied after next heartbeat), store-review lead time for the extension.

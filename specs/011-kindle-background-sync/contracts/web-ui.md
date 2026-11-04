@@ -44,7 +44,8 @@ password and stores no Amazon session), and a **local import fallback** link to 
 - **Region**: shown **read-only** in the status area ("Region: Germany (lesen.amazon.de)") with the
   hint "Change region in the Relego browser extension". No region editor and no host/URL input exist
   in the web UI. Before pairing it reads "Region: chosen in the extension". The Sync page also states:
-  "Supported regions: United States, Canada, United Kingdom, Germany, France, Italy, Spain, Brazil.
+  "Supported regions: United States, Canada, United Kingdom, Germany, France, Italy, Spain, Brazil,
+Australia, India, Mexico, Netherlands.
   Only these validated hosts are supported; other Amazon regions are not supported yet."
 - Region change observed by the UI: status briefly shows a forced full read of the new region and,
   if needed, the existing `auth_expired` repair banner for the new region's Amazon sign-in.

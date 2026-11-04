@@ -67,7 +67,7 @@ ten allowed values; the stored value is unchanged. No active connection → **40
 
 ### `GET /sync/{providerId}/regions`
 
-`200 { "regions": [ { "id": "us", "displayName": "United States", "host": "read.amazon.com" }, { "id": "ca", … }, { "id": "uk", … }, { "id": "de", … }, { "id": "fr", … }, { "id": "it", … }, { "id": "es", … }, { "id": "br", … } ], "disclosure": "Only these validated hosts are supported; other Amazon regions are unsupported until validated." }`.
+`200 { "regions": [ { "id": "us", "displayName": "United States", "host": "read.amazon.com" }, { "id": "ca", … }, { "id": "uk", … }, { "id": "de", … }, { "id": "fr", … }, { "id": "it", … }, { "id": "es", … }, { "id": "br", … }, { "id": "au", … }, { "id": "in", … }, { "id": "mx", … }, { "id": "nl", … } ], "disclosure": "Only these validated hosts are supported; other Amazon regions are unsupported until validated." }`.
 Japan and China (documented incompatible) and Denmark, Ireland and Poland (no dedicated notebook
 host validated) are absent by design; the list is the exhaustive
 allowlist for the current profile version. The `disclosure` text travels with the list so no
