@@ -1,9 +1,9 @@
 ﻿<Project>
 
   <PropertyGroup>
-    <RelegoCoreVersion>0.10.1</RelegoCoreVersion>
-    <RelegoCliVersion>0.17.1</RelegoCliVersion>
-    <RelegoServerVersion>0.21.1</RelegoServerVersion>
+    <RelegoCoreVersion>0.10.2</RelegoCoreVersion>
+    <RelegoCliVersion>0.17.2</RelegoCliVersion>
+    <RelegoServerVersion>0.21.2</RelegoServerVersion>
     <RelegoExtensionVersion>0.2.0</RelegoExtensionVersion>
     <PollyVersion>8.6.6</PollyVersion>
     <MicrosoftDataSqliteVersion>10.0.5</MicrosoftDataSqliteVersion>
