@@ -150,7 +150,9 @@ for (const theme of THEMES) {
         expect(reached, `tabbed to ${selector}`).toBe(true);
 
         const ring = await page.evaluate(() => {
-          const el = document.activeElement!;
+          // A highlight row draws its ring on the whole row, not on the summary button inside it.
+          const el =
+            document.activeElement!.closest(".hl") ?? document.activeElement!;
           const style = getComputedStyle(el);
           const rect = el.getBoundingClientRect();
 

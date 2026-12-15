@@ -325,6 +325,30 @@ test("a chapter's rows hang from its heading, nested by level, joined by a gutte
   expect(level2Box.x).toBeGreaterThan(level1Box.x + 8);
   expect(rowBox.x).toBeGreaterThan(level2Box.x + 8);
 
+  // The hover and open surface keeps breathing room around the text: the quote starts well
+  // inside the row's edge, and a chapter title still sits on the page column.
+  await row.hover();
+  const inset = async (target: Locator) => {
+    const text = (await target.locator(".hl-quote").first().boundingBox())!;
+    const edge = (await target.boundingBox())!;
+    return text.x - edge.x;
+  };
+  expect(await inset(row)).toBeGreaterThanOrEqual(8);
+  expect(
+    await inset(level1.locator(":scope > .hl--chapter-head")),
+  ).toBeGreaterThanOrEqual(8);
+  const listBox = (await page.locator(".hl-list").boundingBox())!;
+  const titleBox = (await level1
+    .locator(":scope > .hl--chapter-head .hl-quote--heading")
+    .boundingBox())!;
+  const outdent = parseFloat(
+    await page
+      .locator(".hl-list")
+      .evaluate((el) => getComputedStyle(el).marginLeft),
+  );
+  expect(outdent).toBeLessThan(0);
+  expect(titleBox.x).toBeCloseTo(listBox.x - outdent, 0);
+
   // Typography steps down with the nesting: chapter, section and subsection are not peers.
   const fontSize = async (locator: Locator) =>
     parseFloat(await locator.evaluate((el) => getComputedStyle(el).fontSize));

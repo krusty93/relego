@@ -993,9 +993,14 @@ td {
 }
 
 .hl-list {
+  /* Hover, open and focus paint a band, and the band needs room around the text. The list steps
+     out by the inset and every row steps back in, so the text stays on the page column while
+     the surface reaches past it. */
+  --row-inset: var(--sp-3);
   display: flex;
   flex-direction: column;
   gap: 0;
+  margin-inline: calc(var(--row-inset) * -1);
 }
 
 /* A chapter is a heading with its highlights hung beneath it. Nested chapters indent one step
@@ -1034,7 +1039,7 @@ td {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: calc(var(--branch-indent) * -1);
+  left: calc(var(--row-inset) - var(--branch-indent));
   width: 1px;
   background: var(--border-strong);
 }
@@ -1048,8 +1053,8 @@ td {
   content: "";
   position: absolute;
   top: var(--branch-stop);
-  left: calc(var(--branch-indent) * -1);
-  width: calc(var(--branch-indent) - var(--sp-2));
+  left: calc(var(--row-inset) - var(--branch-indent));
+  width: calc(var(--branch-indent) - var(--row-inset));
   height: 1px;
   background: var(--border-strong);
 }
@@ -1070,7 +1075,7 @@ td {
 /* Rows outside every chapter are attached to nothing: a dotted rule separates them and no
    gutter line runs beside them. */
 .hl-chapter--unknown > .hl-chapter-head {
-  padding: var(--sp-2) 0 var(--sp-1);
+  padding: var(--sp-2) var(--row-inset) var(--sp-1);
   border-bottom: 1px dotted var(--border-strong);
 }
 
@@ -1091,7 +1096,7 @@ td {
    above its rows, so it gets a head without a card. */
 .hl-chapter-head {
   display: block;
-  padding: var(--sp-1) 0 var(--sp-2);
+  padding: var(--sp-1) var(--row-inset) var(--sp-2);
 }
 
 /* The unknown bucket is named, not headlined: it is not a chapter the book claims. */
@@ -1108,7 +1113,7 @@ td {
 
 .hl {
   position: relative;
-  padding: 0 var(--sp-4) 0 0;
+  padding: 0 var(--row-inset);
   transition: background-color var(--dur) var(--ease);
 }
 
@@ -1184,8 +1189,13 @@ td {
 }
 
 .hl-summary:focus-visible {
+  outline: none;
+}
+
+/* The ring is drawn on the band, not around the text. */
+.hl:has(> .hl-summary:focus-visible) {
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
-  border-radius: var(--r-sm);
 }
 
 .hl-quote {
