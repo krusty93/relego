@@ -1083,6 +1083,11 @@ td {
   padding-top: var(--sp-4);
 }
 
+/* Headings are not boxes, so their tick stops short of the eyebrow instead of touching it. */
+.hl-chapter-body > .hl-chapter::after {
+  width: calc(var(--branch-indent) - var(--line-x) - var(--sp-2));
+}
+
 /* Cards outside every chapter are attached to nothing: the same cards, under a label, with no
    gutter line and no ticks. The missing connector is what marks them. */
 .hl-chapter--unknown > .hl-chapter-body {
@@ -1138,7 +1143,8 @@ td {
 .hl--chapter-head {
   --row-inset: var(--sp-3);
   margin-inline: calc(var(--row-inset) * -1);
-  padding: 0 var(--row-inset) var(--sp-1);
+  /* The right inset matches a card's border and padding so every weight pip shares a column. */
+  padding: 0 calc(var(--row-inset) + var(--card-pad) + 1px) var(--sp-1) var(--row-inset);
   border-color: transparent;
   border-width: 0;
   border-radius: var(--r-sm);
