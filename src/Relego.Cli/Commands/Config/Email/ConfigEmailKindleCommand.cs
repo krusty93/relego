@@ -25,7 +25,7 @@ public sealed partial class ConfigEmailKindleCommand(RelegoHttpClient client, IL
         public string Address { get; set; } = string.Empty;
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
     {
         var address = settings.Address.Trim();
 

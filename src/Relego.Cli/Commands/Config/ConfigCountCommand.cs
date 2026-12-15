@@ -24,7 +24,7 @@ public sealed class ConfigCountCommand(RelegoHttpClient client, ILogger<ConfigCo
         public string Value { get; set; } = string.Empty;
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
     {
         if (settings.Value.Equals("show", StringComparison.OrdinalIgnoreCase))
         {

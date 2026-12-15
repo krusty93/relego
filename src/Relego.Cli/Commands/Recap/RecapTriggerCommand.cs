@@ -16,7 +16,7 @@ public sealed class RecapTriggerCommand(RelegoHttpClient client, ILogger<RecapTr
 
     public sealed class Settings : CommandSettings;
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
     {
         logger.LogDebug("Triggering immediate recap");
 

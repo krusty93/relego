@@ -16,7 +16,7 @@ public sealed class WeightListCommand(RelegoHttpClient client, ILogger<WeightLis
 
     public sealed class Settings : CommandSettings;
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
     {
         logger.LogDebug("Fetching weighted highlights from server");
 

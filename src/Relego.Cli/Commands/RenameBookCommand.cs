@@ -28,7 +28,7 @@ public sealed class RenameBookCommand(RelegoHttpClient client, ILogger<RenameBoo
         public string Title { get; set; } = string.Empty;
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
     {
         var newTitle = settings.Title.Trim();
 

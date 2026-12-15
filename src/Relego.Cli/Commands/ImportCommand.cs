@@ -21,7 +21,7 @@ public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<Impo
         public string? Path { get; set; }
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
     {
         var outcome = await workflow.ExecuteAsync(new ClippingsImportOptions
         {
