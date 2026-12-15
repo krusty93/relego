@@ -998,26 +998,103 @@ td {
   gap: 0;
 }
 
-/* The chapter is named above its rows, never wrapped around them: no panel, no spine, no
-   gutter. What makes a chapter is the rule at its head and the room before it. */
-.hl-chapter + .hl-chapter {
+/* A chapter is a heading with its highlights hung beneath it. Nested chapters indent one step
+   per level, and each chapter's body carries a fine gutter line from the heading down to the
+   last branch, with a short stop at every row. No panel, no box: the tree is drawn by the rule
+   alone, so what belongs to what is visible without reading a path. */
+.hl-chapter {
+  --branch-indent: 1.75rem;
+  --branch-stop: 1.5rem;
+  position: relative;
+}
+
+/* Top-level chapters open a new stretch of the book: the break before one is louder than the
+   break between two highlights inside it. */
+.hl-list--chapters > .hl-chapter + .hl-chapter {
   margin-top: var(--sp-6);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--border-strong);
 }
 
-/* A chapter whose titling annotation is not in the list (filtered out, or the unknown bucket)
-   still needs its name, so it gets the same rule plus a label. */
-.hl-chapter-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sp-3);
+.hl-chapter-body {
+  position: relative;
+  margin-left: var(--branch-indent);
+}
+
+/* Every direct child of a chapter body — a row or a nested chapter — carries its run of the
+   chapter's gutter line and a stop pointing at it. The run spans the child's whole height, so
+   it is continuous across siblings; the last child's run ends at its stop instead of trailing
+   past the last row. */
+.hl-chapter-body > * {
+  position: relative;
+}
+
+.hl-chapter-body > *::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--branch-indent) * -1);
+  width: 1px;
+  background: var(--border-strong);
+}
+
+.hl-chapter-body > *:last-child::before {
+  bottom: auto;
+  height: var(--branch-stop);
+}
+
+.hl-chapter-body > *::after {
+  content: "";
+  position: absolute;
+  top: var(--branch-stop);
+  left: calc(var(--branch-indent) * -1);
+  width: calc(var(--branch-indent) - var(--sp-2));
+  height: 1px;
+  background: var(--border-strong);
+}
+
+/* The stop meets the first line of a row's quote. */
+.hl-chapter-body > .hl {
+  --branch-stop: 1.5rem;
+}
+
+/* A nested chapter is a node on its parent's line: its stop points at its heading, and its own
+   body opens its own line for the rows beneath it. Padding, not margin, so the parent's line
+   stays continuous across the gap between a section and the rows above it. */
+.hl-chapter-body > .hl-chapter {
+  --branch-stop: calc(var(--sp-4) + var(--sp-3));
+  padding-top: var(--sp-4);
+}
+
+/* Rows outside every chapter are attached to nothing: a dotted rule separates them and no
+   gutter line runs beside them. */
+.hl-chapter--unknown > .hl-chapter-head {
   padding: var(--sp-2) 0 var(--sp-1);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px dotted var(--border-strong);
 }
 
-.hl-chapter[data-loose="true"] .hl-chapter-head {
-  border-bottom-style: dotted;
+.hl-chapter--unknown > .hl-chapter-body {
+  margin-left: 0;
 }
 
+.hl-chapter--unknown > .hl-chapter-body > *::before,
+.hl-chapter--unknown > .hl-chapter-body > *::after {
+  content: none;
+}
+
+.hl-chapter--unknown > .hl-chapter-body > .hl + .hl {
+  border-top: 1px dotted var(--border-strong);
+}
+
+/* A chapter whose titling annotation is not in the list (filtered out) still needs its name
+   above its rows, so it gets a head without a card. */
+.hl-chapter-head {
+  display: block;
+  padding: var(--sp-1) 0 var(--sp-2);
+}
+
+/* The unknown bucket is named, not headlined: it is not a chapter the book claims. */
 .hl-chapter-title {
   margin: 0;
   color: var(--ink-muted);
@@ -1035,40 +1112,24 @@ td {
   transition: background-color var(--dur) var(--ease);
 }
 
-/* One hairline between any two rows, in a chapter or out of it. The rule joins; the chapter
-   name above says what the join means. */
+/* One hairline between the rows of a chapter's body. */
 .hl + .hl {
   border-top: 1px solid var(--border);
 }
 
-/* A chapter begins above its titling annotation: more room and a heavier rule, so the break
-   between chapters is louder than the break between the highlights inside one. */
-.hl + .hl--chapter-head,
+/* A chapter's heading is the top of its group, not a row inside one: the break above it comes
+   from the chapter rule, and its heading is read on the same line as its weight. */
 .hl--chapter-head {
-  border-top: 1px solid var(--border-strong);
-}
-
-.hl--chapter-head {
-  padding-top: var(--sp-3);
-}
-
-.hl-chapter:first-child > .hl--chapter-head {
-  padding-top: 0;
-  border-top: 0;
+  padding-bottom: var(--sp-1);
 }
 
 .hl--chapter-head .hl-summary {
-  padding-top: var(--sp-2);
+  padding-top: var(--sp-1);
+  padding-bottom: var(--sp-2);
 }
 
 .hl--chapter-head .hl-note--summary {
   max-width: 62ch;
-}
-
-/* Rows outside every chapter are separated by a dotted rule: there is no chapter above them
-   to explain the break, so the break has to say so itself. */
-.hl-chapter[data-loose="true"] .hl + .hl {
-  border-top-style: dotted;
 }
 
 .hl:hover {
@@ -1080,6 +1141,30 @@ td {
    measured it below 4.5:1. */
 .hl[data-open="true"] {
   background: var(--surface);
+}
+
+/* The chapter filter stated next to the list it narrows: what is shown, and the way back. */
+.chapter-scope {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--accent-wash);
+  font-size: var(--t-sm);
+}
+
+.chapter-scope-name {
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.chapter-scope .btn {
+  margin-left: auto;
 }
 
 .hl-summary {
@@ -1157,20 +1242,46 @@ td {
   color: var(--ink-subtle);
   font-size: var(--t-micro);
   font-weight: 600;
+  line-height: 1.2;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
+/* Every level has its own size: a chapter opens a stretch of the book, a section steps in, a
+   subsection is quieter still. A heading is structure, so it is never truncated: the title is
+   shown in full, balanced across lines. */
 .hl-quote--heading {
+  max-width: 44ch;
   font-size: var(--t-lg);
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.25;
   text-wrap: balance;
 }
 
+.hl-heading[data-level="1"] .hl-quote--heading {
+  font-size: var(--t-xl);
+  font-weight: 500;
+  line-height: 1.18;
+}
+
+.hl-heading[data-level="2"] .hl-quote--heading {
+  font-size: var(--t-lg);
+  font-weight: 500;
+}
+
+.hl-heading[data-level="3"] .hl-quote--heading,
+.hl-heading[data-level="4"] .hl-quote--heading {
+  font-size: var(--t-md);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* A title is not a passage: the collapsed preview never clips it. */
 .hl[data-open="false"] .hl-quote--heading {
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  overflow: visible;
 }
 
 .hl-note--summary {
@@ -2434,6 +2545,16 @@ dialog[open] {
      one horizontal run; the spacing below it is the list's, not the strip's. */
   .book-toc {
     margin-bottom: var(--sp-1);
+  }
+
+  /* A phone has less room for the tree: the steps shrink, and a chapter title steps down a
+     size so it still fits without pushing the pips off the row. */
+  .hl-chapter {
+    --branch-indent: 1.25rem;
+  }
+
+  .hl-heading[data-level="1"] .hl-quote--heading {
+    font-size: var(--t-lg);
   }
 
   .hl-chapter-head {

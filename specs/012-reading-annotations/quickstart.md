@@ -107,8 +107,11 @@ curl -s "$RELEGO_URL/highlights?bookId=$BOOK&chapterId=unknown" | jq '.total'
 - Filtering by the chapter returns all 4 annotations; filtering by `unknown` returns 0. The two
   totals sum to the book's total (FR-031).
 - Remove the `.h1` line, re-import into a fresh server, and `hasTableOfContents` becomes `false`
-  while the `chapters` array is empty — the book is browsable but has no chapter navigation
-  (FR-026). A book whose only markers are `.h2` behaves the same way.
+  while the `chapters` array is empty — no named chapter exists and `highlights chapters` reports
+  that the book has none (FR-026). A book whose only markers are `.h2` behaves the same way.
+  In the web UI the deliberate fallback applies: the contents lists **All highlights** (the book's
+  real total) and **Unknown chapter** (its own count), the `.h2`/`.h3` headings still appear in the
+  list, and the unknown chapter is selectable like any chapter (FR-027; plan.md D8).
 
 ## Scenario 3 — Derived stitching (Story 6; FR-043…FR-045, SC-013)
 

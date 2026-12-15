@@ -47,19 +47,35 @@ type ListRow =
 
 type PassageRow = Extract<ListRow, { kind: "passage" }>;
 
+/** A row together with where it sits in the server's reading order. */
+type RowRef = { row: ListRow; index: number };
+
 /**
- * One chapter and the highlights hanging on it. The chapter's name is stated once, at its head,
- * instead of repeating as a crumb on every card; the rows below are separated by a hairline and
- * nothing else, so a chapter reads as a stretch of the book rather than as a boxed group.
+ * One chapter of the list, keyed by the chapter id the server derived from the titling
+ * annotation — never by its title, so two chapters that share a title stay apart. The heading
+ * annotation is present only while it survives the current filters; when a filter hides it the
+ * chapter still names itself, because its rows are still on screen (FR-030).
  */
-type Region = {
-  /** Path folded into a key, so two chapters that share a title cannot merge. */
+type ChapterNode = {
   key: string;
-  /** Root to leaf; empty when the annotation sits outside every chapter. */
+  /** Chapter id, or null for the unknown-chapter bucket. */
+  id: number | null;
+  title: string;
+  /** Heading level 1–3, or 0 for the unknown-chapter bucket. */
+  level: number;
+  /** Root to leaf; empty for the unknown-chapter bucket. */
   path: string[];
-  /** The annotation that titles the chapter, promoted to the region head. */
-  head: { item: HighlightItem; index: number } | null;
-  stops: { row: ListRow; index: number }[];
+  head: RowRef | null;
+  rows: RowRef[];
+  children: ChapterNode[];
+};
+
+/** A book's list as the page draws it: chapters nested under their parents, unknown chapter last. */
+type BookOutline = {
+  chapters: ChapterNode[];
+  unknown: ChapterNode | null;
+  /** Every row in on-screen order, so keyboard order and visual order stay aligned. */
+  order: ListRow[];
 };
 
 /** The annotation a row's curation keys act on: the fragment that opens a passage. */
@@ -95,6 +111,210 @@ function isSelectingWithin(container: HTMLElement): boolean {
   if (!selection || selection.isCollapsed) return false;
   const anchor = selection.anchorNode;
   return anchor !== null && container.contains(anchor);
+}
+
+/**
+ * Builds the chapter tree the book list draws. Chapters come from the derived table of contents
+ * and, for a book whose markers never reach level 1, from the annotations' own chapter context.
+ * A chapter whose heading annotation was filtered out is still created — as a name without a
+ * card — so the rows beneath it never lose the chapter they belong to.
+ */
+function buildOutline(chapters: ChapterItem[], rows: ListRow[]): BookOutline {
+  type ChapterMeta = {
+    id: number;
+    title: string;
+    level: number;
+    parentId: number | null;
+    path: string[];
+    order: number;
+  };
+
+  const tocById = new Map(
+    chapters.map((chapter, index) => [chapter.id, { chapter, index }]),
+  );
+  const meta = new Map<number, ChapterMeta>();
+
+  // The titles along a chapter's parent chain, resolved once per chapter.
+  function pathOf(id: number, seen: Set<number> = new Set()): string[] {
+    const entry = tocById.get(id);
+    if (!entry || seen.has(id)) return [];
+    seen.add(id);
+    const parent =
+      entry.chapter.parentId === null
+        ? []
+        : pathOf(entry.chapter.parentId, seen);
+    return [...parent, entry.chapter.title];
+  }
+
+  for (const [id, { chapter, index }] of tocById) {
+    meta.set(id, {
+      id,
+      title: chapter.title,
+      level: chapter.level,
+      parentId: chapter.parentId,
+      path: pathOf(id),
+      order: index,
+    });
+  }
+
+  // Context the table of contents does not hold: a heading that never reaches level 1 is still
+  // a heading and still gives its annotations a chapter id and a path.
+  rows.forEach((row, index) => {
+    const lead = primaryOf(row);
+    const id = lead.chapterId;
+    if (id === null || meta.has(id)) return;
+
+    const path = lead.chapterPath.length > 0 ? lead.chapterPath : [lead.text];
+    meta.set(id, {
+      id,
+      title:
+        lead.headingLevel !== null
+          ? lead.text
+          : (path[path.length - 1] ?? lead.text),
+      level: lead.headingLevel ?? path.length,
+      parentId: null,
+      path,
+      order: chapters.length + index,
+    });
+  });
+
+  // A chapter outside the table of contents has no parent id; its path is the only record of
+  // where it sits, so match the parent by the whole path, never by a shared title.
+  const byPath = new Map<string, number>();
+  for (const info of meta.values()) {
+    if (info.path.length > 0) byPath.set(info.path.join("\u0000"), info.id);
+  }
+  for (const info of meta.values()) {
+    if (
+      !tocById.has(info.id) &&
+      info.parentId === null &&
+      info.path.length > 1
+    ) {
+      const parent = byPath.get(info.path.slice(0, -1).join("\u0000"));
+      info.parentId =
+        parent !== undefined && parent !== info.id ? parent : null;
+    }
+  }
+
+  const nodes = new Map<number, ChapterNode>();
+  function nodeFor(id: number): ChapterNode {
+    const existing = nodes.get(id);
+    if (existing) return existing;
+
+    const info = meta.get(id);
+    const node: ChapterNode = {
+      key: `chapter-${id}`,
+      id,
+      title: info?.title ?? "",
+      level: info?.level ?? 1,
+      path: info?.path ?? [],
+      head: null,
+      rows: [],
+      children: [],
+    };
+    nodes.set(id, node);
+    return node;
+  }
+
+  const unknown: ChapterNode = {
+    key: "unknown",
+    id: null,
+    title: "Unknown chapter",
+    level: 0,
+    path: [],
+    head: null,
+    rows: [],
+    children: [],
+  };
+
+  rows.forEach((row, index) => {
+    const lead = primaryOf(row);
+    const id = lead.chapterId;
+    if (id === null) {
+      unknown.rows.push({ row, index });
+      return;
+    }
+
+    const node = nodeFor(id);
+    if (lead.headingLevel !== null) {
+      node.head = { row, index };
+    } else {
+      node.rows.push({ row, index });
+    }
+  });
+
+  // Attach every chapter that holds something on screen to its parent — creating the ancestors
+  // that only lend context — so a chapter's name survives a filter that hid its heading card.
+  const content = [...nodes.values()].filter(
+    (node) => node.head !== null || node.rows.length > 0,
+  );
+  const top: ChapterNode[] = [];
+
+  for (const node of content) {
+    let current: ChapterNode | undefined = node;
+    const seen = new Set<number>();
+    while (
+      current !== undefined &&
+      current.id !== null &&
+      !seen.has(current.id)
+    ) {
+      seen.add(current.id);
+      const parentId = meta.get(current.id)?.parentId ?? null;
+      if (parentId !== null && meta.has(parentId)) {
+        const parent = nodeFor(parentId);
+        if (!parent.children.includes(current)) parent.children.push(current);
+        current = parent;
+      } else {
+        if (!top.includes(current)) top.push(current);
+        current = undefined;
+      }
+    }
+  }
+
+  const firstIndex = (node: ChapterNode): number => {
+    const indexes = [
+      ...(node.head === null ? [] : [node.head.index]),
+      ...node.rows.map((ref) => ref.index),
+      ...node.children.map(firstIndex),
+    ];
+    return indexes.length === 0
+      ? Number.MAX_SAFE_INTEGER
+      : Math.min(...indexes);
+  };
+
+  const orderNodes = (list: ChapterNode[]): void => {
+    list.sort((left, right) => {
+      const leftOrder = left.id === null ? undefined : meta.get(left.id)?.order;
+      const rightOrder =
+        right.id === null ? undefined : meta.get(right.id)?.order;
+      if (
+        leftOrder !== undefined &&
+        rightOrder !== undefined &&
+        leftOrder !== rightOrder
+      ) {
+        return leftOrder - rightOrder;
+      }
+      return firstIndex(left) - firstIndex(right);
+    });
+    for (const node of list) orderNodes(node.children);
+  };
+  orderNodes(top);
+
+  // The contents list puts the unknown chapter last, so the list does too.
+  const order: ListRow[] = [];
+  const visit = (node: ChapterNode): void => {
+    if (node.head !== null) order.push(node.head.row);
+    for (const ref of node.rows) order.push(ref.row);
+    for (const child of node.children) visit(child);
+  };
+  for (const node of top) visit(node);
+  for (const ref of unknown.rows) order.push(ref.row);
+
+  return {
+    chapters: top,
+    unknown: unknown.rows.length > 0 ? unknown : null,
+    order,
+  };
 }
 
 export function HighlightsPage() {
@@ -226,70 +446,42 @@ export function HighlightsPage() {
     });
   }, [items]);
 
-  // Grouping happens here, not on the server: the chapter of a highlight arrives with it, and
-  // splitting the list by chapter is a reading concern. Library-wide there is no single book's
-  // structure to draw, so that list stays flat.
-  const regions = useMemo<Region[]>(() => {
-    if (bookId === null) return [];
-
-    const byPath = new Map<string, Region>();
-    const ordered: Region[] = [];
-    const remainder: Region[] = [];
-
-    rows.forEach((row, index) => {
-      const path = primaryOf(row).chapterPath;
-      const key = path.join("\u0000");
-
-      let region = byPath.get(key);
-      if (!region) {
-        region = { key, path, head: null, stops: [] };
-        byPath.set(key, region);
-        // Annotations outside every chapter are the book's remainder, so they close the list
-        // the same way the contents list puts the unknown chapter last.
-        if (path.length === 0) remainder.push(region);
-        else ordered.push(region);
-      }
-
-      const lead = primaryOf(row);
-      // A chapter is titled by the annotation that carries its `.hN`, so that row is the head.
-      // Rendering it again as a stop would say the chapter's name twice.
-      if (
-        region.head === null &&
-        row.kind === "annotation" &&
-        lead.headingLevel !== null &&
-        path.length > 0 &&
-        lead.text === path[path.length - 1]
-      ) {
-        region.head = { item: lead, index };
-        return;
-      }
-
-      region.stops.push({ row, index });
-    });
-
-    return [...ordered, ...remainder];
-  }, [rows, bookId]);
-
-  // A book with no structure yields a single region spanning everything, which is a flat list
-  // wearing a heading. Drawing rails there would promise a connection the book does not have.
-  const grouped =
-    regions.length > 0 && (regions.length > 1 || regions[0]!.path.length > 0);
-
   const tagItems = tags.data?.tags ?? NO_TAGS;
 
   const chapters = useMemo(
     () => (toc.data?.hasTableOfContents ? toc.data.chapters : NO_CHAPTERS),
     [toc.data],
   );
-  // Only children add to the total: a parent already counts its descendants.
-  const bookTotal = useMemo(
-    () =>
-      chapters
-        .filter((chapter) => chapter.parentId === null)
-        .reduce((sum, chapter) => sum + chapter.annotationCount, 0) +
-      (toc.data?.unknownChapter.annotationCount ?? 0),
-    [chapters, toc.data],
+
+  // Grouping happens here, not on the server: the chapter of a highlight arrives with it, and
+  // nesting the list by chapter is a reading concern. Library-wide there is no single book's
+  // structure to draw, so that list stays flat. A book with no level-1 marker has no named
+  // chapters (FR-026), but its unknown-chapter bucket is still a place the reader can reach.
+  const outline = useMemo(
+    () => (bookId === null ? null : buildOutline(chapters, rows)),
+    [bookId, chapters, rows],
   );
+
+  const order = outline?.order ?? rows;
+
+  // The page draws its rows in the outline's order (the unknown chapter closes the list), so the
+  // cursor and every list shortcut follow that same order instead of arrival order.
+  const rowIndex = useMemo(() => {
+    const map = new Map<ListRow, number>();
+    order.forEach((row, index) => map.set(row, index));
+    return map;
+  }, [order]);
+
+  // The real book total, never a sum of the table of contents: a book whose markers start at
+  // level 2 has annotations outside every listed chapter, and a filtered list is not a smaller
+  // book. The server's own count stays current when the library is refreshed after a delete.
+  const bookTotal = book?.highlightCount ?? null;
+
+  const unknownCount = toc.data?.unknownChapter.annotationCount ?? 0;
+  const hasContents =
+    bookId !== null &&
+    !toc.isError &&
+    (toc.data === undefined || chapters.length > 0 || unknownCount > 0);
 
   const activeChapter: ChapterItem | UnknownChapterItem | null =
     chapterFilter === null
@@ -309,6 +501,24 @@ export function HighlightsPage() {
     setChapterFilter(null);
   }, [bookId]);
 
+  // A selected chapter can disappear while it is selected (its heading was deleted, or the
+  // markers were removed and the book re-imported). Falling back to the whole book is better
+  // than leaving the reader in an empty list with no visible cause.
+  useEffect(() => {
+    if (
+      chapterFilter === null ||
+      chapterFilter === "unknown" ||
+      toc.data === undefined
+    ) {
+      return;
+    }
+
+    const stillThere =
+      toc.data.hasTableOfContents &&
+      toc.data.chapters.some((chapter) => chapter.id === chapterFilter);
+    if (!stillThere) setChapterFilter(null);
+  }, [chapterFilter, toc.data]);
+
   // A pending delete confirmation belongs to one open row; collapsing or moving
   // to another row must not leave a live "Yes, delete" behind.
   useEffect(() => {
@@ -317,6 +527,7 @@ export function HighlightsPage() {
 
   function refreshAll() {
     void queryClient.invalidateQueries({ queryKey: ["highlights"] });
+    void queryClient.invalidateQueries({ queryKey: ["chapters"] });
     void queryClient.invalidateQueries({ queryKey: ["tags"] });
     void queryClient.invalidateQueries({ queryKey: ["exclusions"] });
     void queryClient.invalidateQueries({ queryKey: ["weights"] });
@@ -407,10 +618,11 @@ export function HighlightsPage() {
   });
 
   function focusCard(index: number) {
-    const clamped = Math.max(0, Math.min(index, rows.length - 1));
+    const clamped = Math.max(0, Math.min(index, order.length - 1));
     setCursor(clamped);
-    // Regions reorder the rows on screen (a chapter's remainder closes the list), so DOM order
-    // is no longer row order. Each summary carries its row index instead of relying on it.
+    // The outline reorders rows on screen (a chapter's rows hang under its heading, and the
+    // unknown chapter closes the list), so each summary carries its on-screen index instead of
+    // relying on DOM order.
     const cards = listRef.current?.querySelectorAll<HTMLElement>(
       ".hl-summary[data-row]",
     );
@@ -420,13 +632,13 @@ export function HighlightsPage() {
   }
 
   useListKeys({
-    count: rows.length,
+    count: order.length,
     cursor,
     containerRef: listRef,
     focusAt: focusCard,
     actions: {
       e: (index) => {
-        const row = rows[index];
+        const row = order[index];
         if (row) {
           const item = primaryOf(row);
           toggleHighlight.mutate({
@@ -439,7 +651,7 @@ export function HighlightsPage() {
         [1, 2, 3, 4, 5].map((weight) => [
           String(weight),
           (index: number) => {
-            const row = rows[index];
+            const row = order[index];
             if (row) setWeight.mutate({ id: primaryOf(row).id, weight });
           },
         ]),
@@ -463,13 +675,12 @@ export function HighlightsPage() {
 
   /**
    * One annotation. The annotation that titles a chapter renders as that chapter's head, where
-   * the chapter's name replaces the crumb every card used to repeat; the rest render as rows of
-   * the same list.
+   * the chapter's own name, size and nesting take the place of a crumb every row used to repeat.
    */
   function annotationCard(
     item: HighlightItem,
     index: number,
-    region?: { ancestors: string[]; chapterHead: true },
+    options?: { chapterHead?: boolean },
   ) {
     const open = openId === item.id;
     const excluded = excludedIds.has(item.id);
@@ -477,7 +688,7 @@ export function HighlightsPage() {
 
     return (
       <article
-        className={region?.chapterHead ? "hl hl--chapter-head" : "hl"}
+        className={options?.chapterHead ? "hl hl--chapter-head" : "hl"}
         key={item.id}
         data-open={open}
       >
@@ -536,20 +747,13 @@ export function HighlightsPage() {
                 </span>
               )}
               {/* Only the library-wide list shows a path per item: inside a book the chapter
-                  is the rail the item hangs from. The head names it and counts what it holds. */}
-              {region === undefined &&
-              book === undefined &&
+                  is the tree the row hangs from, so no row repeats it as a crumb. */}
+              {book === undefined &&
               item.chapterPath.length > 0 &&
               item.headingLevel === null ? (
                 <span className="subtle hl-crumb">
                   <span className="sr-only">Chapter: </span>
                   {describeChapterPath(item.chapterPath)}
-                </span>
-              ) : null}
-              {region && region.ancestors.length > 0 ? (
-                <span className="subtle hl-crumb">
-                  <span className="sr-only">Part of: </span>
-                  {describeChapterPath(region.ancestors)}
                 </span>
               ) : null}
 
@@ -667,10 +871,63 @@ export function HighlightsPage() {
     );
   }
 
-  function rowCard(row: ListRow, index: number) {
+  function rowCard(
+    row: ListRow,
+    index: number,
+    options?: { chapterHead?: boolean },
+  ) {
     return row.kind === "passage"
       ? passageCard(row, index)
-      : annotationCard(row.item, index);
+      : annotationCard(row.item, index, options);
+  }
+
+  /**
+   * One chapter of the book: its heading (or, when a filter hid the heading annotation, its
+   * name), then the highlights that belong to it inset beneath it, then its nested chapters.
+   * Keyed by chapter id; the unknown bucket is drawn the same way without a gutter line.
+   */
+  function chapterBlock(node: ChapterNode) {
+    const loose = node.id === null;
+    const label = node.path.length > 0 ? node.path.join(" › ") : node.title;
+    const body = node.rows.length > 0 || node.children.length > 0;
+    const headIndex =
+      node.head === null ? undefined : rowIndex.get(node.head.row);
+
+    return (
+      <div
+        className={loose ? "hl-chapter hl-chapter--unknown" : "hl-chapter"}
+        key={node.key}
+        role="group"
+        aria-label={label}
+        data-level={loose ? undefined : Math.min(node.level, 4)}
+      >
+        {node.head !== null && headIndex !== undefined ? (
+          rowCard(node.head.row, headIndex, { chapterHead: true })
+        ) : (
+          <header className="hl-chapter-head">
+            {loose ? (
+              <h2 className="hl-chapter-title">{node.title}</h2>
+            ) : (
+              <span className="hl-heading" data-level={Math.min(node.level, 4)}>
+                <span className="hl-eyebrow">
+                  {describeHeadingLevel(node.level)}
+                </span>
+                <span className="hl-quote hl-quote--heading">{node.title}</span>
+              </span>
+            )}
+          </header>
+        )}
+        {body ? (
+          <div className="hl-chapter-body">
+            {node.rows.map((ref) => {
+              const index = rowIndex.get(ref.row);
+              return index === undefined ? null : rowCard(ref.row, index);
+            })}
+            {node.children.map((child) => chapterBlock(child))}
+          </div>
+        ) : null}
+      </div>
+    );
   }
 
   /**
@@ -914,9 +1171,6 @@ export function HighlightsPage() {
   }
 
   const heading = book ? book.title : "Highlights";
-  // A book with no level-1 heading has no contents to show, so it keeps the full width rather
-  // than reserving a margin column for nothing.
-  const hasContents = bookId !== null && chapters.length > 0;
   const isLoading =
     highlights.isPending ||
     weights.isPending ||
@@ -946,14 +1200,7 @@ export function HighlightsPage() {
             {book ? (
               <>
                 {book.authorName ?? UNKNOWN_AUTHOR} ·{" "}
-                {plural(items.length, "highlight")}
-                {activeChapter ? (
-                  <>
-                    {" in "}
-                    <b>{activeChapter.title}</b>
-                  </>
-                ) : null}{" "}
-                ·{" "}
+                {plural(book.highlightCount, "highlight")} ·{" "}
                 {book.excluded ? (
                   <Tag tone="excluded">Excluded</Tag>
                 ) : (
@@ -1055,6 +1302,23 @@ export function HighlightsPage() {
             </div>
           ) : null}
 
+          {/* The current chapter, stated where the list begins and with the way back: the
+              contents entry carries the same state, but a narrow strip can scroll it out of
+              view, and an empty chapter needs the way out next to the message. */}
+          {bookId !== null && activeChapter ? (
+            <div className="chapter-scope">
+              <span className="seg-label">Showing</span>
+              <span className="chapter-scope-name">{activeChapter.title}</span>
+              <button
+                className="btn btn--sm btn--ghost"
+                type="button"
+                onClick={() => setChapterFilter(null)}
+              >
+                Show all highlights
+              </button>
+            </div>
+          ) : null}
+
           <AsyncSection
             isLoading={isLoading}
             error={highlights.error ?? weights.error ?? exclusions.error}
@@ -1127,45 +1391,19 @@ export function HighlightsPage() {
             </p>
 
             <div
-              className={grouped ? "hl-list hl-list--chapters" : "hl-list"}
+              className={
+                bookId !== null ? "hl-list hl-list--chapters" : "hl-list"
+              }
               ref={listRef}
             >
-              {grouped
-                ? regions.map((region) => {
-                    // The contents list and the CLI both call this bucket the unknown chapter; the
-                    // page must not invent a third name for it.
-                    const label =
-                      region.path.length > 0
-                        ? describeChapterPath(region.path)
-                        : "Unknown chapter";
-
-                    return (
-                      <div
-                        className="hl-chapter"
-                        key={region.key}
-                        role="group"
-                        aria-label={label}
-                        data-loose={
-                          region.path.length === 0 ? "true" : undefined
-                        }
-                      >
-                        {region.head ? (
-                          annotationCard(region.head.item, region.head.index, {
-                            ancestors: region.path.slice(0, -1),
-                            chapterHead: true,
-                          })
-                        ) : (
-                          <header className="hl-chapter-head">
-                            <h2 className="hl-chapter-title">{label}</h2>
-                          </header>
-                        )}
-                        {region.stops.map(({ row, index }) =>
-                          rowCard(row, index),
-                        )}
-                      </div>
-                    );
-                  })
-                : rows.map((row, index) => rowCard(row, index))}
+              {outline ? (
+                <>
+                  {outline.chapters.map((node) => chapterBlock(node))}
+                  {outline.unknown ? chapterBlock(outline.unknown) : null}
+                </>
+              ) : (
+                rows.map((row, index) => rowCard(row, index))
+              )}
             </div>
           </AsyncSection>
         </div>
@@ -1189,13 +1427,39 @@ function TableOfContents({
 }: {
   chapters: ChapterItem[];
   unknown: UnknownChapterItem;
-  total: number;
+  /** The book's own total, or null until the library has reported it. */
+  total: number | null;
   selected: ChapterFilter;
   onSelect: (next: ChapterFilter) => void;
 }) {
-  // Books without a level-1 heading have no table of contents at all: `.h2`/`.h3` alone
-  // is not a structure a reader can navigate.
-  if (chapters.length === 0) return null;
+  const listRef = useRef<HTMLUListElement>(null);
+
+  // On the narrow strip the entries scroll sideways; keep the current one in view.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || list.scrollWidth <= list.clientWidth) return;
+
+    const target =
+      list.querySelector<HTMLElement>('[aria-current="true"]') ??
+      list.querySelector<HTMLElement>(".toc-entry");
+    if (!target) return;
+
+    const listBox = list.getBoundingClientRect();
+    const targetBox = target.getBoundingClientRect();
+    if (targetBox.left < listBox.left || targetBox.right > listBox.right) {
+      list.scrollTo({
+        left: list.scrollLeft + (targetBox.left - listBox.left) - 16,
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
+    }
+  }, [selected, chapters.length]);
+
+  // Named chapters only exist with a level-1 marker (FR-026). The unknown-chapter bucket is
+  // reachable in every book (FR-027), so a book without named chapters still has a contents
+  // entry for it instead of offering nothing to navigate.
+  const showUnknown = unknown.annotationCount > 0 || chapters.length === 0;
 
   return (
     <nav className="toc" aria-labelledby="toc-h">
@@ -1203,10 +1467,12 @@ function TableOfContents({
         <h2 className="toc-title" id="toc-h">
           Contents
         </h2>
-        <span className="subtle">{plural(chapters.length, "chapter")}</span>
+        {chapters.length > 0 ? (
+          <span className="subtle">{plural(chapters.length, "chapter")}</span>
+        ) : null}
       </div>
 
-      <ul className="toc-list">
+      <ul className="toc-list" ref={listRef}>
         <li>
           <button
             className="toc-entry"
@@ -1215,7 +1481,9 @@ function TableOfContents({
             onClick={() => onSelect(null)}
           >
             <span className="toc-label">All highlights</span>
-            <span className="toc-count">{formatCount(total)}</span>
+            {total !== null ? (
+              <span className="toc-count">{formatCount(total)}</span>
+            ) : null}
           </button>
         </li>
 
@@ -1240,7 +1508,7 @@ function TableOfContents({
           </li>
         ))}
 
-        {unknown.annotationCount > 0 ? (
+        {showUnknown ? (
           <li data-level={1}>
             <button
               className="toc-entry toc-entry--unknown"
