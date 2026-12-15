@@ -127,7 +127,7 @@ public sealed class MailDeliveryService(
                     .ConfigureAwait(false);
             }
 
-            await client.SendAsync(message, cancellationToken).ConfigureAwait(false);
+            await client.SendAsync(new SmtpSendRequest(message), cancellationToken).ConfigureAwait(false);
 
             logger.LogInformation(
                 "Mail sent via {Host}:{Port} (secure: {Secure}).",
