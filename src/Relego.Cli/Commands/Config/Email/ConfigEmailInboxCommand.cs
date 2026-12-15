@@ -25,7 +25,7 @@ public sealed partial class ConfigEmailInboxCommand(RelegoHttpClient client, ILo
         public string Address { get; set; } = string.Empty;
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
     {
         var address = settings.Address.Trim();
 

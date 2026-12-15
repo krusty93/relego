@@ -16,7 +16,7 @@ public sealed class ExcludeListCommand(RelegoHttpClient client, ILogger<ExcludeL
 
     public sealed class Settings : CommandSettings;
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
     {
         logger.LogDebug("Fetching exclusions from server");
 

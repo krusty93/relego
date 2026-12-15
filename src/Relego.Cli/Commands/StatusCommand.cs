@@ -17,7 +17,7 @@ public sealed class StatusCommand(RelegoHttpClient client, ILogger<StatusCommand
 
     public sealed class Settings : CommandSettings;
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
     {
         logger.LogDebug("Fetching server status");
 
