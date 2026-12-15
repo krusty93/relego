@@ -20,12 +20,9 @@ public sealed class KindleCloudProvider : ICloudSyncProvider
     public const string DisclosureVersion = "1";
 
     /// <summary>Parse-profile version mirrored by the extension.</summary>
-    public const string ProfileVersion = "4";
+    public const string ProfileVersion = "5";
 
-    /// <summary>
-    /// Disclosure shown with the region allowlist. Japan and China are documented incompatible;
-    /// Denmark, Ireland and Poland have no validated notebook host.
-    /// </summary>
+    /// <summary>Disclosure shown with the region allowlist.</summary>
     public const string RegionDisclosureText =
         "Only these validated hosts are supported; other Amazon regions are unsupported until validated.";
 

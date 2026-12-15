@@ -7,7 +7,7 @@ description: "Task list for feature 011 Kindle Background Synchronization"
 
 **Input**: Design documents from `/specs/011-kindle-background-sync/`
 
-**Prerequisites**: [plan.md](plan.md), [spec.md](spec.md) (revision 4), [research.md](research.md), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md)
+**Prerequisites**: [plan.md](plan.md), [spec.md](spec.md) (revision 5), [research.md](research.md), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md)
 
 **Tests**: Required. Constitution IV ("Tests Ship with the Code"), the plan's Testing section, research R15 and AGENTS.md (tests for API endpoints, parsers and other behavior-heavy changes) all require tests in the same PR. Test tasks are therefore included per user story.
 
@@ -203,6 +203,19 @@ description: "Task list for feature 011 Kindle Background Synchronization"
 - [X] T068 Security spot checks: server DB/logs/responses contain no Amazon cookies/passwords/session tokens and no raw pairing token; the manifest grants no host at install and only allowlisted hosts can be requested; `GET /sync/{providerId}` and `/jobs` contain no page HTML
 - [X] T069 Performance validation: batch ≤ 1,000 highlights / ≤ 2 MB, progress polling ≤ 2 s, and a first sync of ~500 books / ~10k highlights completes with visible progress
 - [X] T070 Verify all new .NET projects are in `src/Relego.slnx` and that `dotnet build src/Relego.slnx` + `dotnet test src/Relego.Tests/Relego.Tests.csproj` + web/extension test suites are green
+
+---
+
+## Revision 5 (2026-11-05): allowlist expanded to twelve regions
+
+Revision 5 re-opens the US4 region surface only. Every other task above stands as delivered; the
+`eight`-region wording in the revision-4 tasks is historical and is superseded by this block.
+
+- [X] T071 [US4] Add `au`, `in`, `mx` and `nl` to the server allowlist in `src/Relego.Server/Sync/ParseProfile.cs` (`read.amazon.com.au`, `read.amazon.in`, `leer.amazon.com.mx`, `lezen.amazon.nl`) and bump `ProfileVersion` to `5` in `src/Relego.Server/Sync/KindleCloudProvider.cs`
+- [X] T072 [US4] Mirror the four regions in `src/relego.extension/src/profile.ts` with the same order and `PROFILE_VERSION = "5"`, keeping server/extension parity
+- [X] T073 [P] [US4] Add `src/relego.extension/tests/fixtures/{au,in,mx,nl}/` (region-neutral markup plus a region-specific `sign-in.html`) and extend `parser.test.ts`, `region.test.ts`, `KindleRegionTests.cs`, `KindleCloudProviderTests.cs` and `SyncRegionApiTests.cs` to the twelve-region set
+- [X] T074 [P] [US4] Update `src/landing/content/docs/docs/reference/kindle-extension.md`, `docs/ARCHITECTURE.md` and `src/relego.extension/README.md` to the twelve-region set
+- [X] T075 [US4] Bump `RelegoServerVersion` (0.21.0) and `RelegoExtensionVersion` (0.2.0) in `src/PackageVersions.props` plus `src/relego.extension/manifest.json`, and produce the store-submission ZIPs with `npm run package`
 
 ---
 

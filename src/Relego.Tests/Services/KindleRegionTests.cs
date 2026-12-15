@@ -4,7 +4,7 @@ using Relego.Server.Sync;
 namespace Relego.Tests.Services;
 
 /// <summary>
-/// Covers the region allowlist shared by the server and the extension: the eight validated hosts,
+/// Covers the region allowlist shared by the server and the extension: the twelve validated hosts,
 /// the ids that must stay unavailable, and the parity between
 /// <see cref="ParseProfile.KindleRegions"/> and the extension copy in
 /// <c>src/relego.extension/src/profile.ts</c>.
@@ -25,10 +25,14 @@ public sealed class KindleRegionTests
         ("it", "Italy", "leggi.amazon.it", "www.amazon.it"),
         ("es", "Spain", "leer.amazon.es", "www.amazon.es"),
         ("br", "Brazil", "ler.amazon.com.br", "www.amazon.com.br"),
+        ("au", "Australia", "read.amazon.com.au", "www.amazon.com.au"),
+        ("in", "India", "read.amazon.in", "www.amazon.in"),
+        ("mx", "Mexico", "leer.amazon.com.mx", "www.amazon.com.mx"),
+        ("nl", "Netherlands", "lezen.amazon.nl", "www.amazon.nl"),
     ];
 
     [Fact]
-    public void Allowlist_HoldsExactlyTheEightValidatedRegions()
+    public void Allowlist_HoldsExactlyTheTwelveValidatedRegions()
     {
         Assert.Equal(Expected.Length, ParseProfile.KindleRegions.Count);
 
@@ -81,6 +85,10 @@ public sealed class KindleRegionTests
     [InlineData("it", "leggi.amazon.it")]
     [InlineData("es", "leer.amazon.es")]
     [InlineData("br", "ler.amazon.com.br")]
+    [InlineData("au", "read.amazon.com.au")]
+    [InlineData("in", "read.amazon.in")]
+    [InlineData("mx", "leer.amazon.com.mx")]
+    [InlineData("nl", "lezen.amazon.nl")]
     public void TryResolveRegion_ResolvesAnAllowlistedIdToItsOwnHost(string regionId, string expectedHost)
     {
         Assert.True(new ParseProfile("test", ParseProfile.KindleRegions).TryResolveRegion(regionId, out var region));

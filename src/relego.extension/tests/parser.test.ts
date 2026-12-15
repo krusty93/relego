@@ -63,7 +63,7 @@ function page(
 }
 
 describe("parse profile", () => {
-  it("bundles exactly the eight allowlisted regions with their official hosts", () => {
+  it("bundles exactly the twelve allowlisted regions with their official hosts", () => {
     expect(REGIONS.map((region) => [region.id, region.notebookHost])).toEqual([
       ["us", "read.amazon.com"],
       ["ca", "read.amazon.ca"],
@@ -73,6 +73,10 @@ describe("parse profile", () => {
       ["it", "leggi.amazon.it"],
       ["es", "leer.amazon.es"],
       ["br", "ler.amazon.com.br"],
+      ["au", "read.amazon.com.au"],
+      ["in", "read.amazon.in"],
+      ["mx", "leer.amazon.com.mx"],
+      ["nl", "lezen.amazon.nl"],
     ]);
   });
 

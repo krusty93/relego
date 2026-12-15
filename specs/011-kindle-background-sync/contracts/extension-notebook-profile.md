@@ -6,7 +6,7 @@
 
 - `storage`, `alarms` (two named alarms: `kindle-sync` at the chosen frequency and `kindle-heartbeat` fixed at 60 s)
 - `host_permissions`: none granted at install
-- `optional_host_permissions`: the selected region's notebook host (allowlist only: `read.amazon.com`, `read.amazon.ca`, `read.amazon.co.uk`, `lesen.amazon.de`, `lire.amazon.fr`, `leggi.amazon.it`, `leer.amazon.es`, `ler.amazon.com.br`) and the user's Relego server origin, requested at runtime; the previous region's host permission is released on region change
+- `optional_host_permissions`: the selected region's notebook host (allowlist only: `read.amazon.com`, `read.amazon.ca`, `read.amazon.co.uk`, `lesen.amazon.de`, `lire.amazon.fr`, `leggi.amazon.it`, `leer.amazon.es`, `ler.amazon.com.br`, `read.amazon.com.au`, `read.amazon.in`, `leer.amazon.com.mx`, `lezen.amazon.nl`) and the user's Relego server origin, requested at runtime; the previous region's host permission is released on region change
 - No `cookies`, `webRequest`, `tabs`-wide, or `<all_urls>` permission. The extension never reads or
   exports cookies; page HTML never leaves the browser.
 

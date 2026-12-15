@@ -23,10 +23,11 @@ public sealed class SyncRegionApiTests
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private static readonly string[] SupportedIds = ["us", "ca", "uk", "de", "fr", "it", "es", "br"];
+    private static readonly string[] SupportedIds =
+        ["us", "ca", "uk", "de", "fr", "it", "es", "br", "au", "in", "mx", "nl"];
 
     [Fact]
-    public async Task GetRegions_ReturnsTheEightValidatedRegionsAndTheDisclosure()
+    public async Task GetRegions_ReturnsTheTwelveValidatedRegionsAndTheDisclosure()
     {
         using var factory = new RelegoTestApplicationFactory();
         using var client = factory.CreateClient();
@@ -41,6 +42,10 @@ public sealed class SyncRegionApiTests
         Assert.Equal("read.amazon.com", body.Regions[0].Host);
         Assert.Equal("lesen.amazon.de", body.Regions.Single(region => region.Id == "de").Host);
         Assert.Equal("ler.amazon.com.br", body.Regions.Single(region => region.Id == "br").Host);
+        Assert.Equal("read.amazon.com.au", body.Regions.Single(region => region.Id == "au").Host);
+        Assert.Equal("read.amazon.in", body.Regions.Single(region => region.Id == "in").Host);
+        Assert.Equal("leer.amazon.com.mx", body.Regions.Single(region => region.Id == "mx").Host);
+        Assert.Equal("lezen.amazon.nl", body.Regions.Single(region => region.Id == "nl").Host);
 
         // Japan and China are incompatible, Denmark, Ireland and Poland have no validated host.
         Assert.DoesNotContain(body.Regions, region => new[] { "jp", "cn", "dk", "ie", "pl" }.Contains(region.Id));

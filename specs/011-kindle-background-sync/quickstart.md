@@ -46,10 +46,11 @@ fallback regression, SC-007).
    alarm period equals the chosen minutes and `kindle-heartbeat` stays 60 s. Restart the server and the
    browser: the choice persists and the alarm is re-created. Confirm the server has no routine sync
    schedule (only the reminder job exists in Quartz). Submit 5 minutes via `PUT` → 422 listing the ten.
-9b. **Region (US4)**: choose any of the eight regions (US, Canada, UK, Germany, France, Italy, Spain,
-   Brazil) in the extension popup (no free-text host); the web page shows the region read-only with the
-   "only validated hosts are supported" notice; Japan, China, Denmark, Ireland and Poland are absent
-   and a submission naming them is rejected with the supported-region list.
+9b. **Region (US4)**: choose any of the twelve regions (US, Canada, UK, Germany, France, Italy, Spain,
+   Brazil, Australia, India, Mexico, Netherlands) in the extension popup (no free-text host); the web
+   page shows the region read-only with the "only validated hosts are supported" notice; regions
+   outside the allowlist are absent and a submission naming one is rejected with the
+   supported-region list.
 10. **Contract break**: point the extension at the changed-layout fixture → actionable failure with
     recovery steps, no empty "success" (SC-008).
 11. **Local fallback**: import `My Clippings.txt` at `/app/import`; works with sync disconnected and

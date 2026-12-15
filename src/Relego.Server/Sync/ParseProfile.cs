@@ -28,8 +28,8 @@ public sealed record KindleRegion
 public sealed class ParseProfile
 {
     /// <summary>
-    /// The eight validated Kindle notebook regions. Japan, China, Denmark, Ireland and Poland are
-    /// intentionally absent (documented incompatible or no dedicated notebook host validated).
+    /// The twelve validated Kindle notebook regions. Additional regions are not offered until
+    /// validated.
     /// </summary>
     public static readonly IReadOnlyList<KindleRegion> KindleRegions =
     [
@@ -41,6 +41,10 @@ public sealed class ParseProfile
         new KindleRegion { Id = "it", DisplayName = "Italy", NotebookHost = "leggi.amazon.it", SignInHostPatterns = ["www.amazon.it"] },
         new KindleRegion { Id = "es", DisplayName = "Spain", NotebookHost = "leer.amazon.es", SignInHostPatterns = ["www.amazon.es"] },
         new KindleRegion { Id = "br", DisplayName = "Brazil", NotebookHost = "ler.amazon.com.br", SignInHostPatterns = ["www.amazon.com.br"] },
+        new KindleRegion { Id = "au", DisplayName = "Australia", NotebookHost = "read.amazon.com.au", SignInHostPatterns = ["www.amazon.com.au"] },
+        new KindleRegion { Id = "in", DisplayName = "India", NotebookHost = "read.amazon.in", SignInHostPatterns = ["www.amazon.in"] },
+        new KindleRegion { Id = "mx", DisplayName = "Mexico", NotebookHost = "leer.amazon.com.mx", SignInHostPatterns = ["www.amazon.com.mx"] },
+        new KindleRegion { Id = "nl", DisplayName = "Netherlands", NotebookHost = "lezen.amazon.nl", SignInHostPatterns = ["www.amazon.nl"] },
     ];
 
     private readonly Dictionary<string, KindleRegion> _byId;

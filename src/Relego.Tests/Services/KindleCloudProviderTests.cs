@@ -15,6 +15,10 @@ public sealed class KindleCloudProviderTests
     [InlineData("it", "leggi.amazon.it")]
     [InlineData("es", "leer.amazon.es")]
     [InlineData("br", "ler.amazon.com.br")]
+    [InlineData("au", "read.amazon.com.au")]
+    [InlineData("in", "read.amazon.in")]
+    [InlineData("mx", "leer.amazon.com.mx")]
+    [InlineData("nl", "lezen.amazon.nl")]
     public void TryResolveRegion_ResolvesAllowlistedRegion(string regionId, string expectedHost)
     {
         var resolved = Provider.Profile.TryResolveRegion(regionId, out var region);
@@ -47,9 +51,9 @@ public sealed class KindleCloudProviderTests
     }
 
     [Fact]
-    public void Profile_ExposesExactlyTheEightAllowlistedRegions()
+    public void Profile_ExposesExactlyTheTwelveAllowlistedRegions()
     {
-        Assert.Equal(8, Provider.Profile.Regions.Count);
+        Assert.Equal(12, Provider.Profile.Regions.Count);
         Assert.DoesNotContain(Provider.Profile.Regions, region => region.Id is "jp" or "cn" or "dk" or "ie" or "pl");
     }
 

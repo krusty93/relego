@@ -48,4 +48,4 @@ Rules:
   no `ISyncScheduleService` or Quartz sync job exists (Quartz is used only by the reminder job).
 
 Test obligations: contract test that a stub provider registered in DI is listed by
-`GET /sync/providers` with no code change elsewhere; `KindleCloudProvider` normalization tests; region allowlist tests (the eight IDs `us`/`ca`/`uk`/`de`/`fr`/`it`/`es`/`br` resolve to their hosts, while `jp`/`cn`/`dk`/`ie`/`pl`/`read.amazon.com`/empty do not); frequency policy tests (exactly ten values).
+`GET /sync/providers` with no code change elsewhere; `KindleCloudProvider` normalization tests; region allowlist tests (the twelve IDs `us`/`ca`/`uk`/`de`/`fr`/`it`/`es`/`br`/`au`/`in`/`mx`/`nl` resolve to their hosts, while unknown, host-shaped or empty input does not); frequency policy tests (exactly ten values).

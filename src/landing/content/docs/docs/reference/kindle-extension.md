@@ -57,6 +57,10 @@ install from the store listing for a permanent install.
 | Italy | `leggi.amazon.it` |
 | Spain | `leer.amazon.es` |
 | Brazil | `ler.amazon.com.br` |
+| Australia | `read.amazon.com.au` |
+| India | `read.amazon.in` |
+| Mexico | `leer.amazon.com.mx` |
+| Netherlands | `lezen.amazon.nl` |
 
 Changing regions does not require pairing again or remove existing highlights.
 The next sync re-reads the new region, where you may need to sign in again.

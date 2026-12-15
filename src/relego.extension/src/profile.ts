@@ -9,10 +9,11 @@
 /**
  * Version of the notebook parse profile mirrored by this extension build.
  *
- * Bumped to 4 when the annotations page stopped requiring a heading: the library row names the book,
- * so a page without one is parsed instead of reported as a contract break.
+ * Bumped to 5 when the region allowlist grew from eight to twelve validated regions: Australia,
+ * India, Mexico and the Netherlands now answer the notebook probe their own Amazon sign-in. The
+ * parse contract is unchanged.
  */
-export const PROFILE_VERSION = "4";
+export const PROFILE_VERSION = "5";
 
 /**
  * Sync frequencies the server accepts, in minutes. Mirrors
@@ -101,6 +102,30 @@ export const REGIONS: readonly KindleRegion[] = [
     displayName: "Brazil",
     notebookHost: "ler.amazon.com.br",
     signInHostPatterns: ["www.amazon.com.br"],
+  },
+  {
+    id: "au",
+    displayName: "Australia",
+    notebookHost: "read.amazon.com.au",
+    signInHostPatterns: ["www.amazon.com.au"],
+  },
+  {
+    id: "in",
+    displayName: "India",
+    notebookHost: "read.amazon.in",
+    signInHostPatterns: ["www.amazon.in"],
+  },
+  {
+    id: "mx",
+    displayName: "Mexico",
+    notebookHost: "leer.amazon.com.mx",
+    signInHostPatterns: ["www.amazon.com.mx"],
+  },
+  {
+    id: "nl",
+    displayName: "Netherlands",
+    notebookHost: "lezen.amazon.nl",
+    signInHostPatterns: ["www.amazon.nl"],
   },
 ];
 

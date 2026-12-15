@@ -33,6 +33,14 @@
 
 - Competitor behavior references were constrained to documented public behavior (initial progress/completion, auth-expired indication, full resync, inactivity reminder) and translated into product requirements without prescribing implementation internals.
 
+## Revision 5 (2026-11-05): allowlist expanded to twelve regions
+
+- [x] FR-020 allowlist expanded from eight to twelve validated regions: Australia (`read.amazon.com.au`), India (`read.amazon.in`), Mexico (`leer.amazon.com.mx`), Netherlands (`lezen.amazon.nl`); each confirmed on 2026-11-05 by the same direct unauthenticated sign-in-redirect check revision 4 used, including the country's Kindle OpenID handle
+- [x] Localized hosts kept as canonical: `read.amazon.com.mx` and `read.amazon.nl` redirect permanently to `leer.amazon.com.mx` and `lezen.amazon.nl`, so only the localized hosts are allowlisted
+- [x] Regions outside the allowlist remain unsupported until validated
+- [x] US4 scenario 1, FR-031, the `GET /regions` contract, the extension fixtures and the documentation updated to the twelve-region set; no arbitrary host input, extension-only selection and per-host permission unchanged
+- [x] Parse profile version bumped (server and extension together); no new ADR created
+
 ## Revision 4 (2026-10-09): expanded region allowlist
 
 - [x] FR-020 allowlist expanded from three to eight validated regions: US (`read.amazon.com`), Canada (`read.amazon.ca`), UK (`read.amazon.co.uk`), Germany (`lesen.amazon.de`), France (`lire.amazon.fr`), Italy (`leggi.amazon.it`), Spain (`leer.amazon.es`), Brazil (`ler.amazon.com.br`); each confirmed by a direct unauthenticated sign-in-redirect check on 2026-10-09

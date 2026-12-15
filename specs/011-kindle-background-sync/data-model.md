@@ -29,7 +29,7 @@ erDiagram
 | state | TEXT NOT NULL | `pending_pairing` \| `active` \| `auth_expired` \| `disconnected` |
 | disclosure_version | TEXT NOT NULL | provider disclosure version shown at setup |
 | profile_version | TEXT NULL | parse-profile version last reported by the extension |
-| region_id | TEXT NULL | allowlisted region ID (`us` \| `ca` \| `uk` \| `de` \| `fr` \| `it` \| `es` \| `br`); NULL until the extension pairs; validated server-side against the provider's region profiles, never a client-supplied host. The notebook host is **derived** from the profile, not stored |
+| region_id | TEXT NULL | allowlisted region ID (`us` \| `ca` \| `uk` \| `de` \| `fr` \| `it` \| `es` \| `br` \| `au` \| `in` \| `mx` \| `nl`); NULL until the extension pairs; validated server-side against the provider's region profiles, never a client-supplied host. The notebook host is **derived** from the profile, not stored |
 | region_changed_at | TEXT NULL | last region change (drives forced `full_resync` and status text) |
 | sync_interval_minutes | INTEGER NOT NULL DEFAULT 60 | one of `15,30,45,60,120,240,360,720,1080,1440` (CHECK-constrained and validated by the provider); stored and returned only — the **extension** turns it into its `kindle-sync` alarm period; no server schedule is derived from it |
 | schedule_updated_at | TEXT NULL | last frequency change |
@@ -203,7 +203,7 @@ connection records what the user saw. Failure Report is the `failure_code` /
 - `job.mode = full_resync` only valid when connection is `active`.
 - Unknown/optional fields are persisted as NULL, never as empty-string placeholders.
 - `disconnected` connection tokens are rejected; imported highlights are retained.
-- `region_id` ∈ provider region allowlist (eight IDs), else 422 (message lists supported IDs);
+- `region_id` ∈ provider region allowlist (twelve IDs), else 422 (message lists supported IDs);
   host-shaped input (`://`, `.`, `/`) is rejected as an unknown ID; `jp`/`cn` (incompatible) and
   `dk`/`ie`/`pl` (no validated dedicated host) are explicitly unsupported.
 - `sync_interval_minutes` ∈ {15, 30, 45, 60, 120, 240, 360, 720, 1080, 1440}, else 422 listing the

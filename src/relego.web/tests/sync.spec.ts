@@ -59,6 +59,10 @@ const REGIONS = [
   { id: "it", displayName: "Italy", host: "leggi.amazon.it" },
   { id: "es", displayName: "Spain", host: "leer.amazon.es" },
   { id: "br", displayName: "Brazil", host: "ler.amazon.com.br" },
+  { id: "au", displayName: "Australia", host: "read.amazon.com.au" },
+  { id: "in", displayName: "India", host: "read.amazon.in" },
+  { id: "mx", displayName: "Mexico", host: "leer.amazon.com.mx" },
+  { id: "nl", displayName: "Netherlands", host: "lezen.amazon.nl" },
 ];
 
 const REGION_DISCLOSURE =
