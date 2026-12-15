@@ -40,16 +40,12 @@ test.describe("highlights", () => {
           if (expanded) await card.locator(".hl-summary").click();
           const box = await card.boundingBox();
           if (!box) throw new Error("Highlight card has no box");
-          // The card's surface reaches past the column by its inset; the text is what sits on it.
-          const pad = await card.evaluate((el) =>
-            parseFloat(getComputedStyle(el).paddingLeft),
-          );
-          expect(pad).toBeGreaterThan(0);
-          expect(box.x + pad).toBeCloseTo(library.x, 0);
+          // The card is a box on the library's column: same left edge and width.
+          expect(box.x).toBeCloseTo(library.x, 0);
           if (hasContents && width > 1160) {
-            expect(box.width - 2 * pad).toBeLessThan(library.width);
+            expect(box.width).toBeLessThan(library.width);
           } else {
-            expect(box.width - 2 * pad).toBeCloseTo(library.width, 0);
+            expect(box.width).toBeCloseTo(library.width, 0);
           }
           const textWidth = await card
             .locator(".hl-quote")

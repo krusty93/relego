@@ -325,29 +325,58 @@ test("a chapter's rows hang from its heading, nested by level, joined by a gutte
   expect(level2Box.x).toBeGreaterThan(level1Box.x + 8);
   expect(rowBox.x).toBeGreaterThan(level2Box.x + 8);
 
-  // The hover and open surface keeps breathing room around the text: the quote starts well
-  // inside the row's edge, and a chapter title still sits on the page column.
-  await row.hover();
-  const inset = async (target: Locator) => {
-    const text = (await target.locator(".hl-quote").first().boundingBox())!;
-    const edge = (await target.boundingBox())!;
-    return text.x - edge.x;
-  };
-  expect(await inset(row)).toBeGreaterThanOrEqual(8);
-  expect(
-    await inset(level1.locator(":scope > .hl--chapter-head")),
-  ).toBeGreaterThanOrEqual(8);
-  const listBox = (await page.locator(".hl-list").boundingBox())!;
+  // Every highlight is a standalone card on the page column: a bordered, rounded box whose
+  // text sits well inside its edge, separated from its neighbours by space, not by a rule.
+  const cardStyle = await row.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return {
+      border: parseFloat(style.borderTopWidth),
+      radius: parseFloat(style.borderTopLeftRadius),
+    };
+  });
+  expect(cardStyle.border).toBeGreaterThan(0);
+  expect(cardStyle.radius).toBeGreaterThan(0);
+  const cardBox = (await row.boundingBox())!;
+  const quoteBox = (await row.locator(".hl-quote").first().boundingBox())!;
+  expect(quoteBox.x - cardBox.x).toBeGreaterThanOrEqual(8);
+
+  const siblings = level2.locator(":scope > .hl-chapter-body > .hl");
+  const firstCard = (await siblings.nth(0).boundingBox())!;
+  const secondCard = (await siblings.nth(1).boundingBox())!;
+  expect(secondCard.y - (firstCard.y + firstCard.height)).toBeGreaterThan(0);
+
+  // The tick ends exactly on the card's border, level with its first line of text.
+  const tick = await row.evaluate((el) => {
+    const style = getComputedStyle(el, "::after");
+    return {
+      left: parseFloat(style.left),
+      width: parseFloat(style.width),
+      top: parseFloat(style.top),
+    };
+  });
+  expect(tick.left + tick.width + 1).toBeCloseTo(0, 0);
+  expect(tick.top).toBeGreaterThan(0);
+
+  // A chapter title is a section title on the page column, not a box.
+  const headStyle = await level1
+    .locator(":scope > .hl--chapter-head")
+    .evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        background: style.backgroundColor,
+        border: style.borderTopColor,
+      };
+    });
+  expect(headStyle.background).toBe("rgba(0, 0, 0, 0)");
+  expect(headStyle.border).toBe("rgba(0, 0, 0, 0)");
+  const columnX = (await page.locator("h1").first().boundingBox())!.x;
   const titleBox = (await level1
     .locator(":scope > .hl--chapter-head .hl-quote--heading")
     .boundingBox())!;
-  const outdent = parseFloat(
-    await page
-      .locator(".hl-list")
-      .evaluate((el) => getComputedStyle(el).marginLeft),
-  );
-  expect(outdent).toBeLessThan(0);
-  expect(titleBox.x).toBeCloseTo(listBox.x - outdent, 0);
+  expect(titleBox.x).toBeCloseTo(columnX, 0);
+  expect(cardBox.x).toBeGreaterThan(columnX);
+  const listBox = (await page.locator(".hl-list").boundingBox())!;
+  expect(listBox.x).toBeCloseTo(columnX, 0);
 
   // Typography steps down with the nesting: chapter, section and subsection are not peers.
   const fontSize = async (locator: Locator) =>
@@ -623,7 +652,7 @@ test("a book with no heading markers names the unknown chapter in the list too",
   await expect(entries.nth(1).locator(".toc-count")).toHaveText("2");
   await expect(page.locator(".toc-head")).not.toContainText("chapter");
 
-  // The list is headed by the unknown chapter, separated by dotted rules and joined by no
+  // The list is headed by the unknown chapter, set apart as cards under the label, with no rules and joined by no
   // gutter line: these rows belong to no chapter and must not pretend to.
   await expect(
     page.locator(".hl-chapter--unknown > .hl-chapter-head"),
@@ -637,8 +666,13 @@ test("a book with no heading markers names the unknown chapter in the list too",
   ).toBe("none");
   await expect(
     page.locator(".hl-chapter--unknown > .hl-chapter-head"),
-  ).toHaveCSS("border-bottom-style", "dotted");
-  await expect(rows.nth(1)).toHaveCSS("border-top-style", "dotted");
+  ).toHaveCSS("border-bottom-style", "none");
+  await expect(rows.nth(1)).toHaveCSS("border-top-style", "solid");
+  const [upper, lower] = await Promise.all([
+    rows.nth(0).boundingBox(),
+    rows.nth(1).boundingBox(),
+  ]);
+  expect(lower!.y).toBeGreaterThan(upper!.y + upper!.height);
 
   // The entry filters exactly like a named chapter.
   await entries.nth(1).click();

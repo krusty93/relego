@@ -931,6 +931,9 @@ td {
     align-items: stretch;
     gap: var(--sp-1);
     overflow-x: auto;
+    /* The strip is the containing block for its entries' absolutely placed text, so the
+       screen-reader-only labels scroll inside it instead of widening the page. */
+    position: relative;
     scrollbar-width: thin;
     padding-inline: var(--view-pad-inline);
     /* Scroll shadows: two canvas-coloured covers travel with the content and hide the shadow
@@ -992,44 +995,49 @@ td {
   }
 }
 
+/* Every highlight is its own card, the same material as a panel: a 1px border, the large radius,
+   the surface tone and no shadow. Cards are separated by space alone, tight inside a group and
+   wide before the next chapter, so there is no rule between items. */
 .hl-list {
-  /* Hover, open and focus paint a band, and the band needs room around the text. The list steps
-     out by the inset and every row steps back in, so the text stays on the page column while
-     the surface reaches past it. */
-  --row-inset: var(--sp-3);
+  --card-gap: var(--sp-2);
+  --card-pad: var(--sp-4);
   display: flex;
   flex-direction: column;
-  gap: 0;
-  margin-inline: calc(var(--row-inset) * -1);
+  gap: var(--card-gap);
 }
 
-/* A chapter is a heading with its highlights hung beneath it. Nested chapters indent one step
-   per level, and each chapter's body carries a fine gutter line from the heading down to the
-   last branch, with a short stop at every row. No panel, no box: the tree is drawn by the rule
-   alone, so what belongs to what is visible without reading a path. */
+.hl-list--chapters {
+  gap: 0;
+}
+
+/* A chapter is a heading with its highlight cards hung beneath it. Nested chapters indent one
+   step per level, and each chapter's body carries a fine gutter line from the heading down to
+   the last card, with a short tick into every card. The heading is a section title, not a card,
+   so a chapter and a highlight never read as peers. */
 .hl-chapter {
   --branch-indent: 1.75rem;
+  --line-x: var(--sp-3);
   --branch-stop: 1.5rem;
   position: relative;
 }
 
-/* Top-level chapters open a new stretch of the book: the break before one is louder than the
-   break between two highlights inside it. */
+/* Top-level chapters open a new stretch of the book: space and the heading do the separating. */
 .hl-list--chapters > .hl-chapter + .hl-chapter {
-  margin-top: var(--sp-6);
-  padding-top: var(--sp-4);
-  border-top: 1px solid var(--border-strong);
+  margin-top: var(--sp-7);
 }
 
 .hl-chapter-body {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap);
   margin-left: var(--branch-indent);
 }
 
-/* Every direct child of a chapter body — a row or a nested chapter — carries its run of the
-   chapter's gutter line and a stop pointing at it. The run spans the child's whole height, so
-   it is continuous across siblings; the last child's run ends at its stop instead of trailing
-   past the last row. */
+/* Every direct child of a chapter body — a card or a nested chapter — carries its run of the
+   chapter's gutter line and a tick pointing at it. The run reaches across the gap below it, so
+   the line is continuous between cards; the last child's run ends at its tick instead of
+   trailing past the last card. */
 .hl-chapter-body > * {
   position: relative;
 }
@@ -1038,8 +1046,8 @@ td {
   content: "";
   position: absolute;
   top: 0;
-  bottom: 0;
-  left: calc(var(--row-inset) - var(--branch-indent));
+  bottom: calc(var(--card-gap) * -1);
+  left: calc(var(--line-x) - var(--branch-indent) - var(--edge, 0px));
   width: 1px;
   background: var(--border-strong);
 }
@@ -1049,36 +1057,34 @@ td {
   height: var(--branch-stop);
 }
 
+/* The tick runs from the line to the card's own border. */
 .hl-chapter-body > *::after {
   content: "";
   position: absolute;
   top: var(--branch-stop);
-  left: calc(var(--row-inset) - var(--branch-indent));
-  width: calc(var(--branch-indent) - var(--row-inset));
+  left: calc(var(--line-x) - var(--branch-indent) - var(--edge, 0px));
+  width: calc(var(--branch-indent) - var(--line-x));
   height: 1px;
   background: var(--border-strong);
 }
 
-/* The stop meets the first line of a row's quote. */
+/* A card's border sits outside the box its ticks are placed in, so they step back by it. The
+   tick meets the first line of the card's quote. */
 .hl-chapter-body > .hl {
   --branch-stop: 1.5rem;
+  --edge: 1px;
 }
 
-/* A nested chapter is a node on its parent's line: its stop points at its heading, and its own
-   body opens its own line for the rows beneath it. Padding, not margin, so the parent's line
-   stays continuous across the gap between a section and the rows above it. */
+/* A nested chapter is a node on its parent's line: its tick points at its heading, and its own
+   body opens its own line for the cards beneath it. Padding, not margin, so the parent's line
+   stays continuous across the space above a section. */
 .hl-chapter-body > .hl-chapter {
   --branch-stop: calc(var(--sp-4) + var(--sp-3));
   padding-top: var(--sp-4);
 }
 
-/* Rows outside every chapter are attached to nothing: a dotted rule separates them and no
-   gutter line runs beside them. */
-.hl-chapter--unknown > .hl-chapter-head {
-  padding: var(--sp-2) var(--row-inset) var(--sp-1);
-  border-bottom: 1px dotted var(--border-strong);
-}
-
+/* Cards outside every chapter are attached to nothing: the same cards, under a label, with no
+   gutter line and no ticks. The missing connector is what marks them. */
 .hl-chapter--unknown > .hl-chapter-body {
   margin-left: 0;
 }
@@ -1088,15 +1094,11 @@ td {
   content: none;
 }
 
-.hl-chapter--unknown > .hl-chapter-body > .hl + .hl {
-  border-top: 1px dotted var(--border-strong);
-}
-
 /* A chapter whose titling annotation is not in the list (filtered out) still needs its name
-   above its rows, so it gets a head without a card. */
+   above its cards, so it gets a head without a card. */
 .hl-chapter-head {
   display: block;
-  padding: var(--sp-1) var(--row-inset) var(--sp-2);
+  padding: var(--sp-1) 0 var(--sp-2);
 }
 
 /* The unknown bucket is named, not headlined: it is not a chapter the book claims. */
@@ -1113,19 +1115,35 @@ td {
 
 .hl {
   position: relative;
-  padding: 0 var(--row-inset);
-  transition: background-color var(--dur) var(--ease);
+  padding: 0 var(--card-pad);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  transition: border-color var(--dur) var(--ease);
 }
 
-/* One hairline between the rows of a chapter's body. */
-.hl + .hl {
-  border-top: 1px solid var(--border);
+.hl:hover {
+  border-color: var(--border-strong);
 }
 
-/* A chapter's heading is the top of its group, not a row inside one: the break above it comes
-   from the chapter rule, and its heading is read on the same line as its weight. */
+/* Open is the current position: the card takes the accent border rather than an accent wash,
+   because the wash was not tuned for the subtle ink used inside a card and axe measured it
+   below 4.5:1. */
+.hl[data-open="true"] {
+  border-color: var(--accent);
+}
+
+/* A chapter's heading is a section title: no box, its text on the column's left edge. Hover and
+   open still lift a surface behind it, reaching past the text by the inset. */
 .hl--chapter-head {
-  padding-bottom: var(--sp-1);
+  --row-inset: var(--sp-3);
+  margin-inline: calc(var(--row-inset) * -1);
+  padding: 0 var(--row-inset) var(--sp-1);
+  border-color: transparent;
+  border-width: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  transition: background-color var(--dur) var(--ease);
 }
 
 .hl--chapter-head .hl-summary {
@@ -1137,17 +1155,11 @@ td {
   max-width: 62ch;
 }
 
-.hl:hover {
+.hl--chapter-head:hover,
+.hl--chapter-head[data-open="true"] {
+  border-color: transparent;
   background: var(--surface);
 }
-
-/* Open is the current position: the row steps up to the surface tone rather than onto an
-   accent wash, because the wash was not tuned for the subtle ink used inside a row and axe
-   measured it below 4.5:1. */
-.hl[data-open="true"] {
-  background: var(--surface);
-}
-
 /* The chapter filter stated next to the list it narrows: what is shown, and the way back. */
 .chapter-scope {
   display: flex;
@@ -1192,10 +1204,10 @@ td {
   outline: none;
 }
 
-/* The ring is drawn on the band, not around the text. */
+/* The ring is drawn around the whole card and follows its radius. */
 .hl:has(> .hl-summary:focus-visible) {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 
 .hl-quote {
@@ -1416,7 +1428,7 @@ td {
 }
 
 /* The fragments stay individually readable: each is a row of the same list, numbered in the
-   reading order it was stitched from, and separated by a hairline rather than a container. */
+   reading order it was stitched from, and separated by a hairline inside the one card. */
 .hl-fragments {
   display: grid;
   gap: 0;
@@ -2561,6 +2573,10 @@ dialog[open] {
      size so it still fits without pushing the pips off the row. */
   .hl-chapter {
     --branch-indent: 1.25rem;
+  }
+
+  .hl-list {
+    --card-pad: var(--sp-3);
   }
 
   .hl-heading[data-level="1"] .hl-quote--heading {
