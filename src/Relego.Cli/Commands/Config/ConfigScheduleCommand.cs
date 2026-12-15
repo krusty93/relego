@@ -31,7 +31,7 @@ public sealed partial class ConfigScheduleCommand(RelegoHttpClient client, ILogg
         public string? Time { get; set; }
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
     {
         if (settings.Cadence.Equals("show", StringComparison.OrdinalIgnoreCase))
         {

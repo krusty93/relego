@@ -27,7 +27,7 @@ public sealed class WeightSetCommand(RelegoHttpClient client, ILogger<WeightSetC
         public int Weight { get; set; }
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
     {
         if (settings.Weight < 1 || settings.Weight > 5)
         {

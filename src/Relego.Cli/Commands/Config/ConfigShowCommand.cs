@@ -17,7 +17,7 @@ public sealed class ConfigShowCommand(RelegoHttpClient client, ILogger<ConfigSho
 
     public sealed class Settings : CommandSettings;
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
     {
         logger.LogDebug("Fetching all settings from server");
 

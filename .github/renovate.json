@@ -10,6 +10,11 @@
   "minimumReleaseAge": "7 days",
   "packageRules": [
     {
+      "description": "Keep docker-compose.yml unpinned; it is a customer-facing file.",
+      "matchFileNames": ["docker-compose.yml"],
+      "enabled": false
+    },
+    {
       "description": "Group routine GitHub Actions updates.",
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch"],
