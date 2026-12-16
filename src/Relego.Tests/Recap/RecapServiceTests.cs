@@ -1,4 +1,7 @@
-﻿using Dapper;
+﻿using System.IO.Compression;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Dapper;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using Relego.Server.Data;
@@ -47,6 +50,7 @@ public sealed class RecapServiceTests : IAsyncLifetime
             _recapRepository,
             _userRepository,
             _settingsRepository,
+            new AnnotationContextService(_connection),
             NullLogger<RecapService>.Instance);
     }
 
@@ -82,6 +86,82 @@ public sealed class RecapServiceTests : IAsyncLifetime
 
         var highlights = await GetHighlightsAsync();
         Assert.All(highlights, h => Assert.Equal(1, h.DeliveryCount));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ChapterMarkers_TitleSectionsWithoutTakingDeliverySlots()
+    {
+        await SeedHighlightsAsync(4);
+        await _settingsRepository.UpsertAsync(new Settings { UserId = _userId, Count = 4 });
+        await _connection.ExecuteAsync(
+            """
+            UPDATE users SET delivery_email = 'reader@example.test' WHERE id = @UserId;
+            UPDATE highlights
+            SET source_position = CASE text
+                WHEN 'Highlight 1' THEN 'Location 40'
+                WHEN 'Highlight 2' THEN 'Location 5'
+                WHEN 'Highlight 3' THEN 'Location 30'
+                ELSE 'Location 60' END,
+                weight = CASE text WHEN 'Highlight 4' THEN 5 WHEN 'Highlight 1' THEN 4 ELSE 1 END
+            WHERE user_id = @UserId;
+
+            INSERT INTO highlights (user_id, book_id, text, weight, excluded, delivery_count,
+                                    source_position, heading_level, last_seen, created_at)
+            SELECT @UserId, id, 'Part II & After', 5, 0, 0, 'Location 10', 1, NULL, CURRENT_TIMESTAMP
+            FROM books WHERE user_id = @UserId
+            UNION ALL
+            SELECT @UserId, id, 'The <Foundation>', 5, 1, 7, 'Location 20', 2, '2026-04-01T00:00:00Z', CURRENT_TIMESTAMP
+            FROM books WHERE user_id = @UserId
+            UNION ALL
+            SELECT @UserId, id, 'Part III', 5, 0, 0, 'Location 50', 1, NULL, CURRENT_TIMESTAMP
+            FROM books WHERE user_id = @UserId
+            UNION ALL
+            SELECT @UserId, id, 'An empty section', 5, 0, 0, 'Location 70', 1, NULL, CURRENT_TIMESTAMP
+            FROM books WHERE user_id = @UserId;
+            """,
+            new { UserId = _userId });
+
+        await _sut.ExecuteAsync(_userId, ScheduledFor);
+
+        var candidates = await _recapRepository.SelectCandidatesAsync(_userId);
+        Assert.Equal(4, candidates.Count);
+        Assert.All(candidates, candidate => Assert.StartsWith("Highlight ", candidate.Text));
+
+        using var stream = new MemoryStream(Assert.IsType<byte[]>(_fakeMailService.EpubContent));
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+        using var content = archive.GetEntry("OEBPS/highlights.xhtml")!.Open();
+        var document = XDocument.Load(content);
+        XNamespace xhtml = "http://www.w3.org/1999/xhtml";
+        const string chapterTitle = "Part II & After › The <Foundation>";
+        Assert.Equal([chapterTitle, "Part III"], document.Descendants(xhtml + "h3").Select(element => element.Value));
+        Assert.Equal(
+            ["Highlight 2", "Highlight 3", "Highlight 1", "Highlight 4"],
+            document.Descendants(xhtml + "blockquote").Select(element => element.Value));
+        Assert.Equal(
+            ["h2", "p", "ul", "h3", "ul", "h3", "ul"],
+            document.Root!.Element(xhtml + "body")!.Elements().Skip(1).Select(element => element.Name.LocalName));
+
+        var html = Assert.IsType<string>(_fakeMailService.HtmlBody);
+        Assert.Matches("Highlight 2.*<h3[^>]*>Part II &amp; After › The &lt;Foundation&gt;</h3>.*Highlight 3.*Highlight 1.*<h3[^>]*>Part III</h3>.*Highlight 4", html);
+        Assert.Equal(2, html.Split("<h3", StringSplitOptions.None).Length - 1);
+        Assert.DoesNotContain("An empty section", html);
+
+        var plainText = Assert.IsType<string>(_fakeMailService.PlainTextBody);
+        Assert.Matches($@"(?s)> Highlight 2.*\r?\n{Regex.Escape(chapterTitle)}\r?\n.*> Highlight 3.*> Highlight 1.*\r?\nPart III\r?\n.*> Highlight 4", plainText);
+        Assert.DoesNotContain("> Part II", plainText);
+        Assert.DoesNotContain("Unknown chapter", plainText);
+        Assert.DoesNotContain("An empty section", plainText);
+
+        var counts = await _connection.QueryAsync<int>(
+            "SELECT delivery_count FROM highlights WHERE user_id = @UserId ORDER BY id",
+            new { UserId = _userId });
+        Assert.Equal([1, 1, 1, 1, 0, 7, 0, 0], counts);
+        Assert.Equal(1, await _connection.ExecuteScalarAsync<int>(
+            """
+            SELECT COUNT(*) FROM highlights WHERE user_id = @UserId AND heading_level = 2
+              AND weight = 5 AND excluded = 1 AND last_seen = '2026-04-01T00:00:00Z'
+            """,
+            new { UserId = _userId }));
     }
 
     [Fact]
@@ -212,10 +292,14 @@ internal sealed class FakeMailDeliveryService : IMailDeliveryService
     public int HtmlSendCount { get; set; }
     public int HtmlFailuresBeforeSuccess { get; set; }
     public int NotificationSendCount { get; private set; }
+    public byte[]? EpubContent { get; private set; }
+    public string? HtmlBody { get; private set; }
+    public string? PlainTextBody { get; private set; }
 
     public Task SendRecapAsync(string toAddress, byte[] epubContent, string fileName, CancellationToken cancellationToken = default)
     {
         SendCount++;
+        EpubContent = epubContent;
 
         if (SendCount <= FailuresBeforeSuccess)
         {
@@ -231,6 +315,8 @@ internal sealed class FakeMailDeliveryService : IMailDeliveryService
     public Task SendHtmlRecapAsync(string toAddress, string htmlBody, string plainTextBody, string subject = "Your Relego Recap", CancellationToken cancellationToken = default)
     {
         HtmlSendCount++;
+        HtmlBody = htmlBody;
+        PlainTextBody = plainTextBody;
 
         if (HtmlSendCount <= HtmlFailuresBeforeSuccess)
         {

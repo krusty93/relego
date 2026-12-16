@@ -25,13 +25,14 @@ public static class HtmlEmailComposer
     {
         var formattedDate = recapDate.ToLocalTime().ToString("dddd, MMMM d, yyyy", CultureInfo.InvariantCulture);
 
-        string htmlBody = BuildHtmlBody(highlights, formattedDate);
-        string plainTextBody = BuildPlainTextBody(highlights, formattedDate);
+        var books = RecapBook.Group(highlights);
+        string htmlBody = BuildHtmlBody(books, formattedDate);
+        string plainTextBody = BuildPlainTextBody(books, formattedDate);
 
         return (htmlBody, plainTextBody);
     }
 
-    private static string BuildHtmlBody(IReadOnlyList<SelectionCandidate> highlights, string formattedDate)
+    private static string BuildHtmlBody(IReadOnlyList<RecapBook> books, string formattedDate)
     {
         var sb = new StringBuilder();
         sb.Append("<!DOCTYPE html>");
@@ -70,7 +71,7 @@ public static class HtmlEmailComposer
         sb.Append($"<p style=\"margin:0;color:#5b4f47;font-size:14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;\">{formattedDate}</p>");
         sb.Append("</td></tr>");
 
-        if (highlights.Count == 0)
+        if (books.Count == 0)
         {
             sb.Append("<tr><td style=\"padding:24px;\">");
             sb.Append("<p style=\"margin:0;color:#5b4f47;font-size:16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;\">No highlights were selected for this recap period.</p>");
@@ -78,34 +79,35 @@ public static class HtmlEmailComposer
         }
         else
         {
-            // Group highlights by book
-            var grouped = highlights
-                .GroupBy(h => (h.BookTitle, h.AuthorName))
-                .ToList();
-
-            foreach (var group in grouped)
+            foreach (var book in books)
             {
                 // Book separator for visual grouping
                 sb.Append("<tr><td style=\"padding:0 24px;\"><table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\"><tbody><tr><td style=\"border-top:1px solid #dcd6ce;\"></td></tr></tbody></table></td></tr>");
                 sb.Append("<tr><td style=\"padding:16px 24px 8px;\">");
-                sb.Append($"<h2 style=\"margin:0;color:#171311;font-size:18px;font-weight:600;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;\">{EscapeHtml(group.Key.BookTitle)}</h2>");
-                sb.Append($"<p style=\"margin:2px 0 0;color:#5b4f47;font-size:13px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;\">{EscapeHtml(group.Key.AuthorName ?? UnknownAuthorLabel)}</p>");
+                sb.Append($"<h2 style=\"margin:0;color:#171311;font-size:18px;font-weight:600;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;\">{EscapeHtml(book.Title)}</h2>");
+                sb.Append($"<p style=\"margin:2px 0 0;color:#5b4f47;font-size:13px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;\">{EscapeHtml(book.Author ?? UnknownAuthorLabel)}</p>");
                 sb.Append("</td></tr>");
 
-                foreach (var highlight in group)
+                foreach (var chapter in book.Chapters)
                 {
-                    sb.Append("<tr><td style=\"padding:4px 24px 4px 28px;\">");
-                    sb.Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\">");
-                    sb.Append("<tbody><tr>");
-                    sb.Append($"<td width=\"3\" style=\"width:3px;background-color:{AccentHex};\"></td>");
-                    sb.Append("<td style=\"padding:0 0 0 12px;\">");
-                    sb.Append($"<p style=\"margin:0;color:#171311;font-size:15px;line-height:1.5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;\">{EscapeHtml(highlight.Text)}</p>");
-                    if (!string.IsNullOrWhiteSpace(highlight.Note))
+                    if (chapter.Title is not null)
+                        sb.Append($"<tr><td style=\"padding:12px 24px 4px 28px;\"><h3 style=\"margin:0;color:#171311;font-size:15px;font-weight:600;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;\">{EscapeHtml(chapter.Title)}</h3></td></tr>");
+
+                    foreach (var highlight in chapter.Highlights)
                     {
-                        sb.Append($"<p style=\"margin:6px 0 0;color:#5b4f47;font-size:14px;line-height:1.5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;\">{EscapeHtml(highlight.Note)}</p>");
+                        sb.Append("<tr><td style=\"padding:4px 24px 4px 28px;\">");
+                        sb.Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\">");
+                        sb.Append("<tbody><tr>");
+                        sb.Append($"<td width=\"3\" style=\"width:3px;background-color:{AccentHex};\"></td>");
+                        sb.Append("<td style=\"padding:0 0 0 12px;\">");
+                        sb.Append($"<p style=\"margin:0;color:#171311;font-size:15px;line-height:1.5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;\">{EscapeHtml(highlight.Text)}</p>");
+                        if (!string.IsNullOrWhiteSpace(highlight.Note))
+                        {
+                            sb.Append($"<p style=\"margin:6px 0 0;color:#5b4f47;font-size:14px;line-height:1.5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;\">{EscapeHtml(highlight.Note)}</p>");
+                        }
+                        sb.Append("</td></tr></tbody></table>");
+                        sb.Append("</td></tr>");
                     }
-                    sb.Append("</td></tr></tbody></table>");
-                    sb.Append("</td></tr>");
                 }
             }
         }
@@ -129,7 +131,7 @@ public static class HtmlEmailComposer
         return sb.ToString();
     }
 
-    private static string BuildPlainTextBody(IReadOnlyList<SelectionCandidate> highlights, string formattedDate)
+    private static string BuildPlainTextBody(IReadOnlyList<RecapBook> books, string formattedDate)
     {
         var sb = new StringBuilder();
         sb.AppendLine("RELEGO RECAP");
@@ -138,37 +140,42 @@ public static class HtmlEmailComposer
         sb.AppendLine(formattedDate);
         sb.AppendLine();
 
-        if (highlights.Count == 0)
+        if (books.Count == 0)
         {
             sb.AppendLine("No highlights were selected for this recap period.");
             return sb.ToString();
         }
 
-        var grouped = highlights
-            .GroupBy(h => (h.BookTitle, h.AuthorName))
-            .ToList();
-
-        foreach (var group in grouped)
+        foreach (var book in books)
         {
-            sb.AppendLine(group.Key.BookTitle);
-            sb.AppendLine(new string('=', group.Key.BookTitle.Length));
-            sb.AppendLine($"by {group.Key.AuthorName ?? UnknownAuthorLabel}");
+            sb.AppendLine(book.Title);
+            sb.AppendLine(new string('=', book.Title.Length));
+            sb.AppendLine($"by {book.Author ?? UnknownAuthorLabel}");
             sb.AppendLine();
 
-            foreach (var highlight in group)
+            foreach (var chapter in book.Chapters)
             {
-                var text = highlight.Text;
-                if (text.Length > PlainTextMaxLength)
+                if (chapter.Title is not null)
                 {
-                    text = text[..PlainTextMaxLength] + "[...]";
-                }
-                sb.AppendLine($"> {text}");
-                if (!string.IsNullOrWhiteSpace(highlight.Note))
-                {
-                    sb.AppendLine($"  {highlight.Note}");
+                    sb.AppendLine(chapter.Title);
+                    sb.AppendLine();
                 }
 
-                sb.AppendLine();
+                foreach (var highlight in chapter.Highlights)
+                {
+                    var text = highlight.Text;
+                    if (text.Length > PlainTextMaxLength)
+                    {
+                        text = text[..PlainTextMaxLength] + "[...]";
+                    }
+                    sb.AppendLine($"> {text}");
+                    if (!string.IsNullOrWhiteSpace(highlight.Note))
+                    {
+                        sb.AppendLine($"  {highlight.Note}");
+                    }
+
+                    sb.AppendLine();
+                }
             }
         }
 

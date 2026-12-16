@@ -11,6 +11,7 @@ public sealed class RecapService : IRecapService
     private readonly RecapRepository _recapRepository;
     private readonly UserRepository _userRepository;
     private readonly SettingsRepository _settingsRepository;
+    private readonly AnnotationContextService _annotationContext;
     private readonly AsyncRetryPolicy _retryPolicy;
     private readonly ILogger<RecapService> _logger;
 
@@ -20,6 +21,7 @@ public sealed class RecapService : IRecapService
         RecapRepository recapRepository,
         UserRepository userRepository,
         SettingsRepository settingsRepository,
+        AnnotationContextService annotationContext,
         ILogger<RecapService> logger)
     {
         _selectionService = selectionService;
@@ -27,6 +29,7 @@ public sealed class RecapService : IRecapService
         _recapRepository = recapRepository;
         _userRepository = userRepository;
         _settingsRepository = settingsRepository;
+        _annotationContext = annotationContext;
         _logger = logger;
         _retryPolicy = RecapDeliveryPolicy.Create(logger);
     }
@@ -57,6 +60,12 @@ public sealed class RecapService : IRecapService
             return;
         }
 
+        var bookIds = candidates.Select(candidate => candidate.BookId).Distinct().ToArray();
+        var chapters = await _annotationContext.GetChapterContextsAsync(userId, bookIds, cancellationToken);
+        var highlights = candidates
+            .Select(candidate => candidate with { Chapter = chapters.GetValueOrDefault(candidate.Id) })
+            .ToArray();
+
         var emailOk = false;
         var kindleOk = false;
         var emailAttempts = 0;
@@ -65,7 +74,7 @@ public sealed class RecapService : IRecapService
 
         if (hasKindle)
         {
-            byte[] epubContent = EpubComposer.Compose(candidates, scheduledFor, cadenceLabel);
+            byte[] epubContent = EpubComposer.Compose(highlights, scheduledFor, cadenceLabel);
             string fileName = $"Relego Recap - {scheduledFor:yyy-MM-dd HH:mm}.epub";
 
             try
@@ -88,7 +97,7 @@ public sealed class RecapService : IRecapService
 
         if (hasDeliveryEmail)
         {
-            (string htmlBody, string plainTextBody) = HtmlEmailComposer.Compose(candidates, scheduledFor);
+            (string htmlBody, string plainTextBody) = HtmlEmailComposer.Compose(highlights, scheduledFor);
 
             try
             {

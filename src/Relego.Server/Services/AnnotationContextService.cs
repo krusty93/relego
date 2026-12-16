@@ -82,13 +82,25 @@ public sealed class AnnotationContextService(IDbConnection connection)
     {
         ArgumentNullException.ThrowIfNull(bookIds);
 
+        var annotations = bookIds.Count == 0
+            ? []
+            : await QueryAnnotationsAsync(userId, bookIds).ConfigureAwait(false);
+        var stitches = BuildStitches(annotations);
+        return new AnnotationDerivations(GetChapterContexts(annotations), stitches, BuildTags(annotations, stitches));
+    }
+
+    internal async Task<IReadOnlyDictionary<int, AnnotationContext>> GetChapterContextsAsync(
+        int userId,
+        IReadOnlyCollection<int> bookIds,
+        CancellationToken cancellationToken)
+    {
+        var annotations = await QueryAnnotationsAsync(userId, bookIds, cancellationToken).ConfigureAwait(false);
+        return GetChapterContexts(annotations);
+    }
+
+    private static Dictionary<int, AnnotationContext> GetChapterContexts(IEnumerable<AnnotationRow> annotations)
+    {
         var chapters = new Dictionary<int, AnnotationContext>();
-        var tags = new Dictionary<int, IReadOnlyList<string>>();
-
-        if (bookIds.Count == 0)
-            return new AnnotationDerivations(chapters, BuildStitches([]), tags);
-
-        var annotations = await QueryAnnotationsAsync(userId, bookIds).ConfigureAwait(false);
 
         foreach (var book in annotations.GroupBy(annotation => annotation.BookId))
         {
@@ -98,9 +110,7 @@ public sealed class AnnotationContextService(IDbConnection connection)
                 chapters[pair.Key] = pair.Value;
         }
 
-        var stitches = BuildStitches(annotations);
-
-        return new AnnotationDerivations(chapters, stitches, BuildTags(annotations, stitches));
+        return chapters;
     }
 
     private static ChapterTree BuildTree(IEnumerable<AnnotationRow> annotations) =>
@@ -190,8 +200,9 @@ public sealed class AnnotationContextService(IDbConnection connection)
 
     private async Task<IReadOnlyList<AnnotationRow>> QueryAnnotationsAsync(
         int userId,
-        IReadOnlyCollection<int> bookIds) =>
-        [.. await connection.QueryAsync<AnnotationRow>(
+        IReadOnlyCollection<int> bookIds,
+        CancellationToken cancellationToken = default) =>
+        [.. await connection.QueryAsync<AnnotationRow>(new CommandDefinition(
             """
             SELECT
                 h.book_id       AS BookId,
@@ -211,7 +222,8 @@ public sealed class AnnotationContextService(IDbConnection connection)
               AND h.book_id IN @BookIds
             ORDER BY h.id ASC
             """,
-            new { UserId = userId, BookIds = bookIds }).ConfigureAwait(false)];
+            new { UserId = userId, BookIds = bookIds },
+            cancellationToken: cancellationToken)).ConfigureAwait(false)];
 
     private sealed class AnnotationRow
     {

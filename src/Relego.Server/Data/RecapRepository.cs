@@ -115,6 +115,7 @@ public sealed class RecapRepository(IDbConnection connection)
             """
             SELECT
                 h.id          AS Id,
+                h.book_id     AS BookId,
                 h.text        AS Text,
                 b.title       AS BookTitle,
                 a.name        AS AuthorName,
@@ -127,6 +128,7 @@ public sealed class RecapRepository(IDbConnection connection)
             JOIN authors a ON a.id = b.author_id
             WHERE h.user_id  = @UserId
               AND h.excluded  = 0
+              AND h.heading_level IS NULL
               AND NOT EXISTS (
                     SELECT 1 FROM excluded_books eb
                     WHERE eb.user_id = @UserId AND eb.book_id = h.book_id)
@@ -147,7 +149,10 @@ public sealed class RecapRepository(IDbConnection connection)
                 r.LastSeenText is null ? null : DateTimeOffset.Parse(r.LastSeenText),
                 DateTimeOffset.Parse(r.CreatedAtText),
                 Score: 0,
-                r.Note))
+                r.Note)
+            {
+                BookId = r.BookId,
+            })
             .ToList();
     }
 
@@ -166,6 +171,7 @@ public sealed class RecapRepository(IDbConnection connection)
     private sealed class SelectionCandidateRow
     {
         public long Id { get; set; }
+        public int BookId { get; set; }
         public string Text { get; set; } = "";
         public string BookTitle { get; set; } = "";
         public string? AuthorName { get; set; }
