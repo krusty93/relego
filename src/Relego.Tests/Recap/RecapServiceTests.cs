@@ -41,7 +41,7 @@ public sealed class RecapServiceTests : IAsyncLifetime
         _recapRepository = new RecapRepository(_connection);
         _userRepository = new UserRepository(_connection);
         _settingsRepository = new SettingsRepository(_connection);
-        _selectionService = new HighlightSelectionService(_recapRepository);
+        _selectionService = new HighlightSelectionService(_recapRepository, new AnnotationContextService(_connection));
         _fakeMailService = new FakeMailDeliveryService();
 
         _sut = new RecapService(
@@ -162,6 +162,55 @@ public sealed class RecapServiceTests : IAsyncLifetime
               AND weight = 5 AND excluded = 1 AND last_seen = '2026-04-01T00:00:00Z'
             """,
             new { UserId = _userId }));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_StitchedPassage_DeliversOneQuoteAndMarksEveryFragment()
+    {
+        await SeedHighlightsAsync(1);
+        await _connection.ExecuteAsync(
+            """
+            UPDATE users SET delivery_email = 'reader@example.test' WHERE id = @UserId;
+            UPDATE highlights SET source_position = 'Location 90' WHERE user_id = @UserId;
+
+            INSERT INTO highlights (user_id, book_id, text, note, stitch_level, source_position,
+                                    weight, excluded, delivery_count, created_at)
+            SELECT @UserId, id, 'Opening line', 'first thought', 1, 'Location 10', 3, 0, 0, CURRENT_TIMESTAMP
+            FROM books WHERE user_id = @UserId
+            UNION ALL
+            SELECT @UserId, id, 'Left out', NULL, 2, 'Location 20', 3, 1, 0, CURRENT_TIMESTAMP
+            FROM books WHERE user_id = @UserId
+            UNION ALL
+            SELECT @UserId, id, 'Closing line', 'second thought', 2, 'Location 30', 3, 0, 0, CURRENT_TIMESTAMP
+            FROM books WHERE user_id = @UserId;
+            """,
+            new { UserId = _userId });
+
+        await _sut.ExecuteAsync(_userId, ScheduledFor);
+
+        using var stream = new MemoryStream(Assert.IsType<byte[]>(_fakeMailService.EpubContent));
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+        using var content = archive.GetEntry("OEBPS/highlights.xhtml")!.Open();
+        var document = XDocument.Load(content);
+        XNamespace xhtml = "http://www.w3.org/1999/xhtml";
+        Assert.Equal(
+            ["Opening line … Closing line", "Highlight 1"],
+            document.Descendants(xhtml + "blockquote").Select(element => element.Value));
+        Assert.Equal(
+            ["first thought … second thought"],
+            document.Descendants(xhtml + "p").Where(element => (string?)element.Attribute("class") == "note").Select(element => element.Value));
+
+        var html = Assert.IsType<string>(_fakeMailService.HtmlBody);
+        Assert.Matches("Opening line … Closing line.*first thought … second thought.*Highlight 1", html);
+        Assert.DoesNotContain("Left out", html);
+
+        var counts = await _connection.QueryAsync<(string Text, int DeliveryCount, string? LastSeen)>(
+            "SELECT text, delivery_count, last_seen FROM highlights WHERE user_id = @UserId ORDER BY id",
+            new { UserId = _userId });
+        Assert.Equal(
+            [("Highlight 1", 1), ("Opening line", 1), ("Left out", 0), ("Closing line", 1)],
+            counts.Select(row => (row.Text, row.DeliveryCount)));
+        Assert.Equal([true, true, false, true], counts.Select(row => row.LastSeen is not null));
     }
 
     [Fact]

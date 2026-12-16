@@ -125,14 +125,20 @@ public sealed class RecapService : IRecapService
         {
             await _recapRepository.UpdateJobDeliveredAsync(jobId, deliveredAt, kindleAttempts + emailAttempts);
 
+            var delivered = 0;
+
             foreach (SelectionCandidate candidate in candidates)
             {
-                await _recapRepository.UpdateHighlightSeenAsync(candidate.Id, deliveredAt);
+                foreach (var highlightId in candidate.FragmentIds)
+                {
+                    await _recapRepository.UpdateHighlightSeenAsync(highlightId, deliveredAt);
+                    delivered++;
+                }
             }
 
             _logger.LogInformation(
                 "Recap delivered to user {UserId}. Kindle: {KindleOk}, Email: {EmailOk}. {Count} highlights updated",
-                userId, kindleOk, emailOk, candidates.Count);
+                userId, kindleOk, emailOk, delivered);
         }
         else
         {
