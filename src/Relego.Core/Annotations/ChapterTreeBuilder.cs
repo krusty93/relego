@@ -36,6 +36,9 @@ public sealed record AnnotationContext
 
     /// <summary>Chapter titles from the root chapter down to the current one; empty for the unknown chapter.</summary>
     public IReadOnlyList<string> ChapterPath { get; init; } = [];
+
+    /// <summary>Zero-based source order of this annotation within its book.</summary>
+    public int SourceIndex { get; init; }
 }
 
 /// <summary>A chapter derived from a heading annotation. Never persisted.</summary>
@@ -173,8 +176,9 @@ public static class ChapterTreeBuilder
         Chapter? current = null;
         var unknownCount = 0;
 
-        foreach (var annotation in ordered)
+        for (var index = 0; index < ordered.Count; index++)
         {
+            var annotation = ordered[index];
             if (IsChapterTitle(annotation))
             {
                 var level = annotation.HeadingLevel!.Value;
@@ -206,7 +210,7 @@ public static class ChapterTreeBuilder
             if (current is null)
             {
                 unknownCount++;
-                contexts[annotation.Id] = new AnnotationContext();
+                contexts[annotation.Id] = new AnnotationContext { SourceIndex = index };
             }
             else
             {
@@ -215,6 +219,7 @@ public static class ChapterTreeBuilder
                 {
                     ChapterId = current.Id,
                     ChapterPath = pathByChapterId[current.Id],
+                    SourceIndex = index,
                 };
             }
         }

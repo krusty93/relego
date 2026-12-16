@@ -149,17 +149,32 @@ public static class EpubComposer
             <body>
             """);
         sb.AppendLine($"<h1>Relego {cadence} Recap ({recapDate:yyyy-MM-dd HH:mm})</h1>");
-        sb.AppendLine("<ul>");
+        if (highlights.Count == 0)
+            sb.AppendLine("<p>No highlights were selected for this recap period.</p>");
 
-        foreach (var h in highlights)
+        foreach (var book in RecapBook.Group(highlights))
         {
-            var note = string.IsNullOrWhiteSpace(h.Note)
-                ? string.Empty
-                : $"<p class=\"note\">{EscapeXml(h.Note)}</p>";
-            sb.AppendLine($"<li><blockquote>{EscapeXml(h.Text)}</blockquote>{note}<p><em>{EscapeXml(h.BookTitle)}</em> by {EscapeXml(h.AuthorName ?? UnknownAuthorLabel)}</p></li>");
+            sb.AppendLine($"<h2><em>{EscapeXml(book.Title)}</em></h2>");
+            sb.AppendLine($"<p>by {EscapeXml(book.Author ?? UnknownAuthorLabel)}</p>");
+
+            foreach (var chapter in book.Chapters)
+            {
+                if (chapter.Title is not null)
+                    sb.AppendLine($"<h3>{EscapeXml(chapter.Title)}</h3>");
+
+                sb.AppendLine("<ul>");
+                foreach (var highlight in chapter.Highlights)
+                {
+                    var note = string.IsNullOrWhiteSpace(highlight.Note)
+                        ? string.Empty
+                        : $"<p class=\"note\">{EscapeXml(highlight.Note)}</p>";
+                    sb.AppendLine($"<li><blockquote><p>{EscapeXml(highlight.Text)}</p></blockquote>{note}</li>");
+                }
+
+                sb.AppendLine("</ul>");
+            }
         }
 
-        sb.AppendLine("</ul>");
         sb.AppendLine("</body></html>");
         return sb.ToString();
     }

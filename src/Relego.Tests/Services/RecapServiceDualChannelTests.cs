@@ -47,6 +47,7 @@ public sealed class RecapServiceDualChannelTests : IAsyncLifetime
             _recapRepository,
             _userRepository,
             _settingsRepository,
+            new AnnotationContextService(_connection),
             NullLogger<RecapService>.Instance);
     }
 

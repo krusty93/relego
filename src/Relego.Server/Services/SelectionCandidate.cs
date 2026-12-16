@@ -1,4 +1,6 @@
-﻿namespace Relego.Server.Services;
+﻿using Relego.Core.Annotations;
+
+namespace Relego.Server.Services;
 
 public sealed record SelectionCandidate(
     int Id,
@@ -9,4 +11,8 @@ public sealed record SelectionCandidate(
     DateTimeOffset? LastSeen,
     DateTimeOffset CreatedAt,
     int Score,
-    string? Note = null);
+    string? Note = null)
+{
+    public int BookId { get; init; }
+    public AnnotationContext? Chapter { get; init; }
+}

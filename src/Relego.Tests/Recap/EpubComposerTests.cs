@@ -211,7 +211,7 @@ public sealed class EpubComposerTests
     }
 
     [Fact]
-    public void Compose_HighlightsXhtml_RendersFlatList()
+    public void Compose_HighlightsXhtml_RendersHighlightLists()
     {
         var epub = EpubComposer.Compose(SampleHighlights, RecapDate, "daily");
 
@@ -252,7 +252,7 @@ public sealed class EpubComposerTests
 
         var xhtml = ReadEntry(archive, "OEBPS/highlights.xhtml");
 
-        // Each highlight should include book title and author
+        // Each book group should include its title and author
         Assert.Contains("Steve Jobs Biography", xhtml);
         Assert.Contains("Walter Isaacson", xhtml);
         Assert.Contains("Collected Works", xhtml);
@@ -278,7 +278,7 @@ public sealed class EpubComposerTests
     }
 
     [Fact]
-    public void Compose_EmptyHighlights_ProducesValidEpubWithEmptyList()
+    public void Compose_EmptyHighlights_ProducesEpubWithNoHighlightsMessage()
     {
         var epub = EpubComposer.Compose([], RecapDate, "daily");
 
@@ -287,8 +287,8 @@ public sealed class EpubComposerTests
 
         Assert.NotNull(archive.GetEntry("OEBPS/highlights.xhtml"));
         var xhtml = ReadEntry(archive, "OEBPS/highlights.xhtml");
-        Assert.Contains("<ul>", xhtml);
-        Assert.Contains("</ul>", xhtml);
+        Assert.Contains("No highlights were selected", xhtml);
+        Assert.DoesNotContain("<ul>", xhtml);
         Assert.DoesNotContain("<li>", xhtml);
     }
 

@@ -103,7 +103,7 @@ consumers — so the simpler alternative (persisting a cache) remains correctly 
 | FR-008, FR-009 | `authors.name` nullable, DTO null, nothing inferred for absent fields (`hasTableOfContents` false, `chapterId` null, `tags` empty) |
 | FR-010–FR-015 | `AnnotationMarkerParser` + `note` column; note rendered under its passage in web, CLI and both composers; note-only annotations keep `text = ''` |
 | FR-016–FR-025 | Heading grammar in `AnnotationMarkerParser`; `heading_level` column; `ChapterTreeBuilder` derives chapters, parents and re-levelling; reserved-token rules (bare `.`, `.probability`, paragraph split, empty note) |
-| FR-026–FR-029 | `GET /books/{id}/chapters`, table of contents gated on at least one level-1 heading, chapter path on each item, `EpubComposer` heading sections |
+| FR-026–FR-029 | `GET /books/{id}/chapters`, table of contents gated on at least one level-1 heading, chapter path on each item. EPUB, HTML and plain-text recaps group selected highlights by book and chapter in source order, with the path as the section title (no title for the unknown chapter). Heading markers are not selectable. |
 | FR-030–FR-033 | `GET /highlights` filters `bookId` / `chapterId` / `tag` / `q`; CLI `highlights list`; web table of contents and filter chips — one query service behind all of them |
 | FR-034–FR-037 | Identity indexes `(user_id, book_id, text, coalesce(source_position,''))` and `(user_id, book_id, note)`; import updates instead of inserting; context derived per read |
 | FR-038, FR-039 | One write path (`SyncRepository.ImportAsync`) and one derive path (`AnnotationContextService`) shared by upload, CLI and cloud sync |
