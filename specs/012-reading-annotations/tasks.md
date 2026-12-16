@@ -286,7 +286,7 @@ confirm both report the same note, chapter context, stitched grouping and tags.
 - [X] T068 Execute the six scenarios in [quickstart.md](quickstart.md) end to end against a running server and confirm each expected outcome, including the pre-upgrade database run in Scenario 6
 - [X] T069 Verify SC-014 and SC-016 by hand: every dot-prefixed word written as a tag appears as a tag and none appears as commentary, and the API, web and CLI payloads for one annotation are identical
 - [X] T070 [US2] Implement recap chapter sections (FR-029): leave heading records and their curation data intact but exclude them from selection. Group EPUB, HTML and plain-text recaps by book and chapter in source order. Show the derived chapter path above selected highlights; omit the heading for the unknown chapter.
-- [ ] T071 [US6] Deliver a stitched passage as one recap candidate and one quote, using the joined text from `StitchedPassageBuilder`, and mark every fragment delivered when delivery succeeds.
+- [X] T071 [US6] Deliver a stitched passage as one recap candidate and one quote, using the joined text from `StitchedPassageBuilder`, and mark every fragment delivered when delivery succeeds.
 
 ---
 

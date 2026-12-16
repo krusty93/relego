@@ -98,6 +98,17 @@ public sealed class AnnotationContextService(IDbConnection connection)
         return GetChapterContexts(annotations);
     }
 
+    internal async Task<StitchIndex> GetStitchesAsync(
+        int userId,
+        IReadOnlyCollection<int> bookIds,
+        CancellationToken cancellationToken)
+    {
+        var annotations = bookIds.Count == 0
+            ? []
+            : await QueryAnnotationsAsync(userId, bookIds, cancellationToken).ConfigureAwait(false);
+        return BuildStitches(annotations);
+    }
+
     private static Dictionary<int, AnnotationContext> GetChapterContexts(IEnumerable<AnnotationRow> annotations)
     {
         var chapters = new Dictionary<int, AnnotationContext>();

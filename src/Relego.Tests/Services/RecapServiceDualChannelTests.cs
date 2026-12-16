@@ -38,7 +38,7 @@ public sealed class RecapServiceDualChannelTests : IAsyncLifetime
         _recapRepository = new RecapRepository(_connection);
         _userRepository = new UserRepository(_connection);
         _settingsRepository = new SettingsRepository(_connection);
-        _selectionService = new HighlightSelectionService(_recapRepository);
+        _selectionService = new HighlightSelectionService(_recapRepository, new AnnotationContextService(_connection));
         _fakeMailService = new FakeDualMailDeliveryService();
 
         _sut = new RecapService(

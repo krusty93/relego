@@ -21,7 +21,7 @@ public sealed class HighlightSelectionServiceTests : IAsyncLifetime
         _connection = new SqliteConnection("DataSource=:memory:");
         _connection.Open();
         _recapRepository = new RecapRepository(_connection);
-        _sut = new HighlightSelectionService(_recapRepository);
+        _sut = new HighlightSelectionService(_recapRepository, new AnnotationContextService(_connection));
     }
 
     public async Task InitializeAsync()
@@ -205,6 +205,41 @@ public sealed class HighlightSelectionServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SelectAsync_StitchedPassage_IsOneCandidateWithTheJoinedText()
+    {
+        var settings = DefaultSettings(count: 3);
+        var bookId = await SeedBookAsync("Stitched Book", "Author S");
+        var otherBookId = await SeedBookAsync("Other Book", "Author S");
+
+        var first = await SeedHighlightAsync(bookId, weight: 1, lastSeen: Now.AddDays(-50),
+            createdAt: Now.AddDays(-30), text: "First part", note: "opening thought", stitchLevel: 1, position: "Location 10");
+        _ = await SeedHighlightAsync(bookId, weight: 5, lastSeen: null,
+            excluded: true, text: "Skipped part", note: "hidden thought", stitchLevel: 2, position: "Location 20");
+        var third = await SeedHighlightAsync(bookId, weight: 4, lastSeen: Now.AddDays(-5),
+            createdAt: Now.AddDays(-2), text: "Third part", note: "closing thought", stitchLevel: 2, position: "Location 30");
+        var plain = await SeedHighlightAsync(bookId, weight: 1, lastSeen: Now.AddDays(-40), position: "Location 40");
+        var orphan = await SeedHighlightAsync(otherBookId, weight: 1, lastSeen: Now.AddDays(-40),
+            text: "Other book part", stitchLevel: 2, position: "Location 5");
+
+        var results = await _sut.SelectAsync(_userId, settings, Now);
+
+        Assert.Equal(3, results.Count);
+        var passage = Assert.Single(results, candidate => candidate.Id == first);
+        Assert.Equal("First part … Third part", passage.Text);
+        Assert.Equal("opening thought … closing thought", passage.Note);
+        Assert.Equal([first, third], passage.FragmentIds);
+        Assert.Equal(4, passage.Weight);
+        Assert.Equal(Now.AddDays(-5), passage.LastSeen);
+        Assert.Equal(Now.AddDays(-2), passage.CreatedAt);
+        Assert.DoesNotContain(results, candidate => candidate.Id == third);
+
+        var single = Assert.Single(results, candidate => candidate.Id == orphan);
+        Assert.Equal("Other book part", single.Text);
+        Assert.Equal([orphan], single.FragmentIds);
+        Assert.Contains(results, candidate => candidate.Id == plain);
+    }
+
+    [Fact]
     public async Task SelectAsync_EmptyDb_ReturnsEmpty()
     {
         var settings = DefaultSettings(count: 5);
@@ -254,22 +289,31 @@ public sealed class HighlightSelectionServiceTests : IAsyncLifetime
         int weight,
         DateTimeOffset? lastSeen,
         bool excluded = false,
-        DateTimeOffset? createdAt = null)
+        DateTimeOffset? createdAt = null,
+        string? text = null,
+        string? note = null,
+        int? stitchLevel = null,
+        string? position = null)
     {
         var created = (createdAt ?? Now.AddDays(-7)).ToString("O");
         var lastSeenText = lastSeen?.ToString("O");
 
         return await _connection.QuerySingleAsync<int>(
             """
-            INSERT INTO highlights (user_id, book_id, text, weight, excluded, last_seen, created_at)
-            VALUES (@UserId, @BookId, @Text, @Weight, @Excluded, @LastSeen, @CreatedAt);
+            INSERT INTO highlights (user_id, book_id, text, note, stitch_level, source_position,
+                                    weight, excluded, last_seen, created_at)
+            VALUES (@UserId, @BookId, @Text, @Note, @StitchLevel, @Position,
+                    @Weight, @Excluded, @LastSeen, @CreatedAt);
             SELECT last_insert_rowid();
             """,
             new
             {
                 UserId = _userId,
                 BookId = bookId,
-                Text = $"highlight-{Guid.NewGuid():N}",
+                Text = text ?? $"highlight-{Guid.NewGuid():N}",
+                Note = note,
+                StitchLevel = stitchLevel,
+                Position = position,
                 Weight = weight,
                 Excluded = excluded ? 1 : 0,
                 LastSeen = lastSeenText,
