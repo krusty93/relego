@@ -419,6 +419,7 @@ jobs:
       upload-assets: true
       upload-tag-name: ${{ needs.metadata.outputs.tag }}
       provenance-name: relego-${{ needs.metadata.outputs.version }}.intoto.jsonl
+      draft-release: true
 
   publish-release:
     name: Publish release
