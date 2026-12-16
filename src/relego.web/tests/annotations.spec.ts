@@ -266,7 +266,7 @@ test("a note and its tags read the way the payload reports them", async ({
   await expect(card.locator(".hl-tag")).toHaveText(annotated.tags);
 });
 
-test("a chapter's rows hang from its heading, nested by level, joined by a gutter line", async ({
+test("a chapter opens with a banner per level, and its cards carry their path", async ({
   page,
 }) => {
   const payload = await annotations(bookId);
@@ -306,27 +306,34 @@ test("a chapter's rows hang from its heading, nested by level, joined by a gutte
     level2.locator(":scope > .hl-chapter-body > .hl-chapter"),
   ).toHaveCount(1);
 
-  // No row repeats its chapter as a crumb: the tree and the line say where it sits.
-  await expect(level2.locator(".hl-crumb")).toHaveCount(0);
-
-  // The connection is drawn: every row in a chapter's body carries a run of the gutter line
-  // and a stop, and the group sits one step in from its heading.
+  // Every card carries its chapter path as a crumb, and a nested banner names its parents.
   const row = level2.locator(":scope > .hl-chapter-body > .hl").first();
-  expect(
-    await row.evaluate((el) => getComputedStyle(el, "::before").content),
-  ).not.toBe("none");
-  expect(
-    await row.evaluate((el) => getComputedStyle(el, "::after").content),
-  ).not.toBe("none");
+  await expect(row.locator(".hl-crumb")).toContainText(
+    "Foundations › The Eight Fallacies",
+  );
+  await expect(
+    level3.locator(":scope > .hl--chapter-head .hl-parents"),
+  ).toContainText("Foundations › The Eight Fallacies");
+  await expect(
+    level1.locator(":scope > .hl--chapter-head .hl-parents"),
+  ).toHaveCount(0);
 
-  const level1Box = (await heading(level1, 1).boundingBox())!;
+  // No gutter line, tick or indentation: the banners do the grouping.
+  for (const pseudo of ["::before", "::after"]) {
+    expect(
+      await row.evaluate((el, p) => getComputedStyle(el, p).content, pseudo),
+    ).toBe("none");
+  }
+  const columnX = (await page.locator("h1").first().boundingBox())!.x;
+  const cardBox = (await row.boundingBox())!;
+  expect(cardBox.x).toBeCloseTo(columnX, 0);
+  const listBox = (await page.locator(".hl-list").boundingBox())!;
+  expect(listBox.x).toBeCloseTo(columnX, 0);
   const level2Box = (await heading(level2, 2).boundingBox())!;
-  const rowBox = (await row.boundingBox())!;
-  expect(level2Box.x).toBeGreaterThan(level1Box.x + 8);
-  expect(rowBox.x).toBeGreaterThan(level2Box.x + 8);
+  expect(level2Box.x).toBeLessThan(columnX + 24);
 
-  // Every highlight is a standalone card on the page column: a bordered, rounded box whose
-  // text sits well inside its edge, separated from its neighbours by space, not by a rule.
+  // Every highlight is a standalone card: bordered, rounded, text well inside its edge,
+  // separated from its neighbours by space, not by a rule.
   const cardStyle = await row.evaluate((el) => {
     const style = getComputedStyle(el);
     return {
@@ -336,47 +343,33 @@ test("a chapter's rows hang from its heading, nested by level, joined by a gutte
   });
   expect(cardStyle.border).toBeGreaterThan(0);
   expect(cardStyle.radius).toBeGreaterThan(0);
-  const cardBox = (await row.boundingBox())!;
   const quoteBox = (await row.locator(".hl-quote").first().boundingBox())!;
   expect(quoteBox.x - cardBox.x).toBeGreaterThanOrEqual(8);
-
   const siblings = level2.locator(":scope > .hl-chapter-body > .hl");
   const firstCard = (await siblings.nth(0).boundingBox())!;
   const secondCard = (await siblings.nth(1).boundingBox())!;
   expect(secondCard.y - (firstCard.y + firstCard.height)).toBeGreaterThan(0);
 
-  // The tick ends exactly on the card's border, level with its first line of text.
-  const tick = await row.evaluate((el) => {
-    const style = getComputedStyle(el, "::after");
-    return {
-      left: parseFloat(style.left),
-      width: parseFloat(style.width),
-      top: parseFloat(style.top),
-    };
-  });
-  expect(tick.left + tick.width + 1).toBeCloseTo(0, 0);
-  expect(tick.top).toBeGreaterThan(0);
-
-  // A chapter title is a section title on the page column, not a box.
-  const headStyle = await level1
+  // Each level is a full-width tinted banner, and the tint steps with the depth.
+  const tint = async (group: Locator) => {
+    const css = await group
+      .locator(":scope > .hl--chapter-head")
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    const channels = css
+      .match(/[\d.]+/g)!
+      .slice(0, 3)
+      .map(Number);
+    return channels.reduce((sum, value) => sum + value, 0);
+  };
+  const tints = [await tint(level1), await tint(level2), await tint(level3)];
+  for (const value of tints) expect(value).toBeGreaterThan(0);
+  expect(new Set(tints).size).toBe(3);
+  const [t1 = 0, t2 = 0, t3 = 0] = tints;
+  expect((t1 - t2) * (t2 - t3)).toBeGreaterThan(0);
+  const bannerWidth = (await level1
     .locator(":scope > .hl--chapter-head")
-    .evaluate((el) => {
-      const style = getComputedStyle(el);
-      return {
-        background: style.backgroundColor,
-        border: style.borderTopColor,
-      };
-    });
-  expect(headStyle.background).toBe("rgba(0, 0, 0, 0)");
-  expect(headStyle.border).toBe("rgba(0, 0, 0, 0)");
-  const columnX = (await page.locator("h1").first().boundingBox())!.x;
-  const titleBox = (await level1
-    .locator(":scope > .hl--chapter-head .hl-quote--heading")
-    .boundingBox())!;
-  expect(titleBox.x).toBeCloseTo(columnX, 0);
-  expect(cardBox.x).toBeGreaterThan(columnX);
-  const listBox = (await page.locator(".hl-list").boundingBox())!;
-  expect(listBox.x).toBeCloseTo(columnX, 0);
+    .boundingBox())!.width;
+  expect(bannerWidth).toBeCloseTo(listBox.width, 0);
 
   // Typography steps down with the nesting: chapter, section and subsection are not peers.
   const fontSize = async (locator: Locator) =>
