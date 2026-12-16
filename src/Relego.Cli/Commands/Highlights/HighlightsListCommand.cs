@@ -50,7 +50,7 @@ public sealed class HighlightsListCommand(RelegoHttpClient client, ILogger<Highl
         public int PageSize { get; set; } = 50;
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
     {
         // A chapter id only means something inside a book, so the pairing is required rather
         // than silently ignored the way the server would do.

@@ -28,7 +28,7 @@ public sealed class HighlightsChaptersCommand(RelegoHttpClient client, ILogger<H
         public int? Book { get; set; }
     }
 
-    protected override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
+    public override async Task<int> ExecuteAsync(CommandContext context, Settings settings, CancellationToken cancellation)
     {
         if (settings.Book is not { } bookId || bookId <= 0)
         {
