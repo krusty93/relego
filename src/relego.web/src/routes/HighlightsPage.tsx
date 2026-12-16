@@ -716,6 +716,12 @@ export function HighlightsPage() {
           }}
         >
           <span>
+            {item.chapterPath.length > 0 && item.headingLevel === null ? (
+              <span className="subtle hl-crumb">
+                <span className="sr-only">Chapter: </span>
+                {describeChapterPath(item.chapterPath)}
+              </span>
+            ) : null}
             {item.headingLevel !== null ? (
               <span className="hl-heading" data-level={item.headingLevel}>
                 <span className="hl-eyebrow">
@@ -748,14 +754,6 @@ export function HighlightsPage() {
               )}
               {/* Only the library-wide list shows a path per item: inside a book the chapter
                   is the tree the row hangs from, so no row repeats it as a crumb. */}
-              {book === undefined &&
-              item.chapterPath.length > 0 &&
-              item.headingLevel === null ? (
-                <span className="subtle hl-crumb">
-                  <span className="sr-only">Chapter: </span>
-                  {describeChapterPath(item.chapterPath)}
-                </span>
-              ) : null}
 
               {excluded ? <Tag tone="excluded">Excluded</Tag> : null}
               {/* Tags are shown as the reader spelled them, and name the filter that
@@ -1049,6 +1047,12 @@ export function HighlightsPage() {
           }}
         >
           <span>
+            {lead.chapterPath.length > 0 ? (
+              <span className="subtle hl-crumb">
+                <span className="sr-only">Chapter: </span>
+                {describeChapterPath(lead.chapterPath)}
+              </span>
+            ) : null}
             <span className="hl-quote hl-quote--passage">{passage}</span>
             <span className="hl-meta">
               {book ? null : (
@@ -1058,12 +1062,6 @@ export function HighlightsPage() {
               )}
               {/* Inside a book the chapter is the rail this hangs from, so the path is stated
                   once at the region head instead of on every item. */}
-              {book === undefined && lead.chapterPath.length > 0 ? (
-                <span className="subtle hl-crumb">
-                  <span className="sr-only">Chapter: </span>
-                  {describeChapterPath(lead.chapterPath)}
-                </span>
-              ) : null}
               <span className="hl-stitch-count">
                 Linked from {plural(fragments.length, "highlight")} ·{" "}
                 <span className="hl-stitch-toggle">

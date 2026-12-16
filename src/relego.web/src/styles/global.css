@@ -2118,7 +2118,7 @@ select.control {
   padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-md);
-  background: var(--surface-sunk);
+  background: color-mix(in oklab, var(--accent) 14%, var(--surface-sunk));
 }
 
 .secret code {
@@ -2613,4 +2613,110 @@ dialog[open] {
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* Alternative: Readwise-style banners. A chapter opens with a full-width tinted band holding its
+   title and summary; the cards below it follow in plain sequence, flush with the column, with
+   no gutter line, ticks or indentation. Each card carries its own chapter crumb. */
+.hl-chapter-body {
+  margin-left: 0;
+}
+
+.hl-chapter-body > *::before,
+.hl-chapter-body > *::after {
+  content: none;
+}
+
+.hl-chapter-body > .hl-chapter {
+  padding-top: 0;
+  margin-top: var(--sp-6);
+}
+
+.hl-chapter {
+  margin-top: var(--sp-7);
+}
+
+.hl-chapter--unknown {
+  margin-top: var(--sp-6);
+}
+
+.hl-chapter-head,
+.hl--chapter-head {
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-3) calc(var(--card-pad) + 1px) var(--sp-3) var(--card-pad);
+  border: 0;
+  border-radius: var(--r-md);
+  background: color-mix(in oklab, var(--accent) 14%, var(--surface-sunk));
+}
+
+.hl--chapter-head .hl-summary {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.hl--chapter-head:hover {
+  background: var(--accent-wash);
+}
+
+.hl--chapter-head[data-open="true"] {
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.hl-eyebrow {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.hl-chapter .hl-chapter .hl-chapter-head,
+.hl-chapter .hl-chapter .hl--chapter-head {
+  background: color-mix(in oklab, var(--accent) 7%, var(--surface-sunk));
+}
+
+.hl-chapter .hl-chapter .hl--chapter-head:hover,
+.hl-chapter .hl-chapter .hl--chapter-head[data-open="true"] {
+  background: var(--accent-wash);
+}
+
+.hl-chapter--unknown > .hl-chapter-head {
+  padding-block: var(--sp-1);
+  background: transparent;
+}
+
+.hl-chapter--unknown .hl-chapter-title {
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--t-sm);
+}
+
+.hl-crumb {
+  display: block;
+  margin-bottom: var(--sp-1);
+  font-size: var(--t-micro);
+  line-height: 1.35;
+}
+
+[data-theme="dark"] .hl-chapter-head,
+[data-theme="dark"] .hl--chapter-head {
+  background: color-mix(in oklab, var(--accent) 16%, var(--surface));
+}
+
+[data-theme="dark"] .hl-chapter .hl-chapter .hl-chapter-head,
+[data-theme="dark"] .hl-chapter .hl-chapter .hl--chapter-head {
+  background: color-mix(in oklab, var(--accent) 8%, var(--surface));
+}
+
+[data-theme="dark"] .hl--chapter-head:hover,
+[data-theme="dark"] .hl--chapter-head[data-open="true"],
+[data-theme="dark"] .hl-chapter .hl-chapter .hl--chapter-head:hover {
+  background: var(--accent-wash);
+}
+
+[data-theme="dark"] .hl-chapter--unknown > .hl-chapter-head {
+  background: transparent;
 }
