@@ -1,0 +1,200 @@
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 2 | Location 20-21 | Added on Monday, March 7, 2022 8:00:00 AM
+
+A calm system is one whose failures are small enough to be boring.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 2 | Location 20 | Added on Monday, March 7, 2022 8:00:20 AM
+
+Put this on the wall of the team room.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 3 | Location 30-31 | Added on Monday, March 7, 2022 8:01:00 AM
+
+Most outages begin as a reasonable decision made on a tired afternoon.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 4 | Location 40-41 | Added on Monday, March 7, 2022 8:02:00 AM
+
+Write down what normal looks like before you need to know.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 4 | Location 40 | Added on Monday, March 7, 2022 8:02:20 AM
+
+.craft .review start with a one page baseline
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 10 | Location 100-101 | Added on Monday, March 7, 2022 8:10:00 AM
+
+Part One: Foundations
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 10 | Location 100 | Added on Monday, March 7, 2022 8:10:20 AM
+
+.h1 The opening part argues that calm is designed rather than hoped for. It covers how small decisions accumulate into a system that either forgives mistakes or amplifies them, and why teams that write their assumptions down recover faster than teams that rely on memory. Read it as the premise for everything that follows.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 11 | Location 110-111 | Added on Monday, March 7, 2022 8:11:00 AM
+
+Calm is a property of the system, not a temperament of the people.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 11 | Location 110 | Added on Monday, March 7, 2022 8:11:20 AM
+
+.quote this is the thesis of the book
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 12 | Location 120-121 | Added on Monday, March 7, 2022 8:12:00 AM
+
+Every undocumented assumption is a loan taken against the future.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 12 | Location 120 | Added on Monday, March 7, 2022 8:12:20 AM
+
+Compare with how we handled the billing migration last spring.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 20 | Location 200-201 | Added on Monday, March 7, 2022 8:20:00 AM
+
+Designing for Quiet
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 20 | Location 200 | Added on Monday, March 7, 2022 8:20:20 AM
+
+.h2 How to shape a system so that its normal state is uneventful.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 21 | Location 210-211 | Added on Monday, March 7, 2022 8:21:00 AM
+
+Prefer one slow path that always works over two fast paths that sometimes do.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 21 | Location 210 | Added on Monday, March 7, 2022 8:21:20 AM
+
+.craft
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 22 | Location 220-221 | Added on Monday, March 7, 2022 8:22:00 AM
+
+A retry is a promise to try again, not a plan.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 22 | Location 220 | Added on Monday, March 7, 2022 8:22:20 AM
+
+Ask the payments team how many retries we actually allow.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 30 | Location 300-301 | Added on Monday, March 7, 2022 8:30:00 AM
+
+Alert Budgets
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 30 | Location 300 | Added on Monday, March 7, 2022 8:30:20 AM
+
+.h3 A page should be rare enough to be believed.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 31 | Location 310-311 | Added on Monday, March 7, 2022 8:31:00 AM
+
+Give each team a number of pages per week and treat overspending as a defect.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 31 | Location 310 | Added on Monday, March 7, 2022 8:31:20 AM
+
+.quote .review
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 32 | Location 320-321 | Added on Monday, March 7, 2022 8:32:00 AM
+
+An alert that nobody acts on
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 32 | Location 320 | Added on Monday, March 7, 2022 8:32:20 AM
+
+.c1
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 33 | Location 330-331 | Added on Monday, March 7, 2022 8:33:00 AM
+
+is not a safety net,
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 33 | Location 330 | Added on Monday, March 7, 2022 8:33:20 AM
+
+.c2 .craft the middle of the thought
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 34 | Location 340-341 | Added on Monday, March 7, 2022 8:34:00 AM
+
+it is noise that teaches people to look away.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 34 | Location 340 | Added on Monday, March 7, 2022 8:34:20 AM
+
+.c3
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 35 | Location 350-351 | Added on Monday, March 7, 2022 8:35:00 AM
+
+Delete an alert the third time it is ignored.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 35 | Location 350 | Added on Monday, March 7, 2022 8:35:20 AM
+
+Doing this on Monday.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 50 | Location 500-501 | Added on Monday, March 7, 2022 8:50:00 AM
+
+Part Two: Practice
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 50 | Location 500 | Added on Monday, March 7, 2022 8:50:20 AM
+
+.h1 The second part turns principles into routines: how to run reviews, hand over duties and rehearse failure.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 51 | Location 510-511 | Added on Monday, March 7, 2022 8:51:00 AM
+
+A routine that is only used in emergencies will fail in one.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 52 | Location 520-521 | Added on Monday, March 7, 2022 8:52:00 AM
+
+Rehearse the handover as seriously as the incident.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 52 | Location 520 | Added on Monday, March 7, 2022 8:52:20 AM
+
+.review try it at the next on-call rotation
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 60 | Location 600-601 | Added on Monday, March 7, 2022 9:00:00 AM
+
+Running the Review
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 60 | Location 600 | Added on Monday, March 7, 2022 9:00:20 AM
+
+.h2 A review is a conversation about the system, never a verdict on a person.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 61 | Location 610-611 | Added on Monday, March 7, 2022 9:01:00 AM
+
+Ask what made the decision look reasonable at the time.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 61 | Location 610 | Added on Monday, March 7, 2022 9:01:20 AM
+
+.quote
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Highlight on page 62 | Location 620-621 | Added on Monday, March 7, 2022 9:02:00 AM
+
+Close every review with one change that makes the same failure harder.
+==========
+The Quiet Harbor: Notes on Calm Systems (Marian Voss)
+- Your Note on page 62 | Location 620 | Added on Monday, March 7, 2022 9:02:20 AM
+
+Share this one in the retro.
+==========

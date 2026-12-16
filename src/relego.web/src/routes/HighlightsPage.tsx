@@ -680,7 +680,7 @@ export function HighlightsPage() {
   function annotationCard(
     item: HighlightItem,
     index: number,
-    options?: { chapterHead?: boolean },
+    options?: { chapterHead?: boolean; parents?: string[] },
   ) {
     const open = openId === item.id;
     const excluded = excludedIds.has(item.id);
@@ -720,6 +720,12 @@ export function HighlightsPage() {
               <span className="subtle hl-crumb">
                 <span className="sr-only">Chapter: </span>
                 {describeChapterPath(item.chapterPath)}
+              </span>
+            ) : null}
+            {options?.parents && options.parents.length > 0 ? (
+              <span className="subtle hl-parents">
+                <span className="sr-only">Inside: </span>
+                {describeChapterPath(options.parents)}
               </span>
             ) : null}
             {item.headingLevel !== null ? (
@@ -872,7 +878,7 @@ export function HighlightsPage() {
   function rowCard(
     row: ListRow,
     index: number,
-    options?: { chapterHead?: boolean },
+    options?: { chapterHead?: boolean; parents?: string[] },
   ) {
     return row.kind === "passage"
       ? passageCard(row, index)
@@ -900,13 +906,21 @@ export function HighlightsPage() {
         data-level={loose ? undefined : Math.min(node.level, 4)}
       >
         {node.head !== null && headIndex !== undefined ? (
-          rowCard(node.head.row, headIndex, { chapterHead: true })
+          rowCard(node.head.row, headIndex, {
+            chapterHead: true,
+            parents: node.path.slice(0, -1),
+          })
         ) : (
           <header className="hl-chapter-head">
             {loose ? (
               <h2 className="hl-chapter-title">{node.title}</h2>
             ) : (
               <span className="hl-heading" data-level={Math.min(node.level, 4)}>
+                {node.path.length > 1 ? (
+                  <span className="subtle hl-parents">
+                    {describeChapterPath(node.path.slice(0, -1))}
+                  </span>
+                ) : null}
                 <span className="hl-eyebrow">
                   {describeHeadingLevel(node.level)}
                 </span>

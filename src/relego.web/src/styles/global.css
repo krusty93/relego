@@ -2720,3 +2720,61 @@ dialog[open] {
 [data-theme="dark"] .hl-chapter--unknown > .hl-chapter-head {
   background: transparent;
 }
+
+/* Banner tiers: the tint steps down with depth and a bar marks every nested level, so the
+   three levels stay distinguishable without indentation. */
+.hl-chapter {
+  --banner-base: var(--surface-sunk);
+  --tier-mix: 15%;
+}
+
+[data-theme="dark"] .hl-chapter {
+  --banner-base: var(--surface);
+  --tier-mix: 17%;
+}
+
+.hl-chapter[data-level="2"] {
+  --tier-mix: 9%;
+}
+
+.hl-chapter[data-level="3"],
+.hl-chapter[data-level="4"] {
+  --tier-mix: 4%;
+}
+
+.hl-chapter > .hl-chapter-head,
+.hl-chapter > .hl--chapter-head,
+.hl-chapter .hl-chapter > .hl-chapter-head,
+.hl-chapter .hl-chapter > .hl--chapter-head {
+  background: color-mix(in oklab, var(--accent) var(--tier-mix), var(--banner-base));
+}
+
+.hl-chapter[data-level="2"] > .hl-chapter-head,
+.hl-chapter[data-level="2"] > .hl--chapter-head {
+  box-shadow: inset 4px 0 0 color-mix(in oklab, var(--accent) 60%, transparent);
+}
+
+.hl-chapter[data-level="3"] > .hl-chapter-head,
+.hl-chapter[data-level="3"] > .hl--chapter-head,
+.hl-chapter[data-level="4"] > .hl-chapter-head,
+.hl-chapter[data-level="4"] > .hl--chapter-head {
+  box-shadow: inset 4px 0 0 color-mix(in oklab, var(--accent) 35%, transparent);
+}
+
+.hl-chapter > .hl--chapter-head:hover,
+.hl-chapter > .hl--chapter-head[data-open="true"] {
+  background: var(--accent-wash);
+}
+
+.hl-chapter--unknown > .hl-chapter-head {
+  background: transparent;
+  box-shadow: none;
+}
+
+.hl-parents {
+  display: block;
+  margin-bottom: var(--sp-1);
+  font-size: var(--t-micro);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
