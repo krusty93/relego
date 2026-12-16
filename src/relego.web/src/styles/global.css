@@ -555,6 +555,8 @@ kbd {
 
 /* ---------------------------------------------------------- Views */
 .view {
+  /* The horizontal padding a full-bleed child has to cancel to reach the page edge. */
+  --view-pad-inline: var(--gutter);
   padding: var(--sp-5) var(--gutter);
 }
 
@@ -739,11 +741,34 @@ td {
 }
 
 /* ---------------------------------------------------------- Highlights */
-/* Contents: the book's own structure, set as a typographic list of leaders rather than a
-   filter bar, so it reads as the book and not as chrome above it. */
+/* The book layout: the list, and the book's own structure beside it. The contents column is a
+   margin of the page — a rule, a label and the leaders that already belong to a contents page. */
+.book-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+}
+
+.book-main {
+  min-width: 0;
+}
+
+/* Narrow: contents becomes a strip pinned under the header, so it stays reachable while the
+   list scrolls. Sticky rather than fixed: it belongs to this page and leaves with it. */
+.book-toc {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: calc(var(--z-sticky) - 1);
+  margin-inline: calc(var(--view-pad-inline) * -1);
+  padding-inline: var(--view-pad-inline);
+  background: var(--canvas);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
 .toc {
-  margin-bottom: var(--sp-5);
-  padding-top: var(--sp-4);
+  margin: 0;
+  padding-top: var(--sp-3);
   border-top: 1px solid var(--border);
 }
 
@@ -751,41 +776,35 @@ td {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--sp-3);
-  margin-bottom: var(--sp-3);
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
 }
 
+/* Navigation is labelled, not headlined: the same voice as the library sidebar's groups. */
 .toc-title {
-  font-family: var(--font-quote);
-  font-size: var(--t-md);
+  color: var(--ink-muted);
+  font-family: var(--font-ui);
+  font-size: var(--t-micro);
   font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
 }
 
 .toc-list {
   margin: 0;
   padding: 0;
   list-style: none;
-  /* Contents pages are scanned, not read: two columns keep a forty-chapter book from
-     pushing the list itself below the fold. */
-  columns: 2;
-  column-gap: var(--sp-6);
-}
-
-@media (max-width: 720px) {
-  .toc-list {
-    columns: 1;
-  }
 }
 
 .toc-list > li {
-  break-inside: avoid;
+  margin: 0;
 }
 
 .toc-entry {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
   width: 100%;
   padding: var(--sp-1) var(--sp-2);
   border: 0;
@@ -793,6 +812,7 @@ td {
   background: none;
   color: var(--ink-muted);
   font: inherit;
+  font-size: var(--t-sm);
   text-align: left;
   cursor: pointer;
   transition:
@@ -858,17 +878,252 @@ td {
   color: var(--accent-ink);
 }
 
+/* Wide: the contents is a margin column that stays put while the list scrolls. It scrolls on
+   its own when a book has more chapters than the viewport is tall. */
+@media (min-width: 1160px) {
+  .book-layout {
+    grid-template-columns: minmax(0, 1fr) 16.5rem;
+    grid-template-areas: "main toc";
+    gap: var(--sp-7);
+    align-items: start;
+  }
+
+  .book-main {
+    grid-area: main;
+  }
+
+  .book-toc {
+    grid-area: toc;
+    position: sticky;
+    top: calc(var(--topbar-h) + var(--sp-5));
+    max-height: calc(100dvh - var(--topbar-h) - var(--sp-6));
+    margin-inline: 0;
+    padding-inline: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: none;
+    border-top: 0;
+    border-bottom: 0;
+    scrollbar-width: thin;
+  }
+}
+
+/* Narrower than the rail: the same entries in one horizontal run, each its own button so the
+   chapter filter works exactly as it does in the margin column. */
+@media (max-width: 1159px) {
+  .book-toc {
+    padding-inline: 0;
+  }
+
+  .toc {
+    padding-top: var(--sp-2);
+    padding-bottom: var(--sp-2);
+    border-top: 0;
+  }
+
+  .toc-head {
+    padding-inline: var(--view-pad-inline);
+    margin-bottom: var(--sp-1);
+  }
+
+  .toc-list {
+    display: flex;
+    align-items: stretch;
+    gap: var(--sp-1);
+    overflow-x: auto;
+    /* The strip is the containing block for its entries' absolutely placed text, so the
+       screen-reader-only labels scroll inside it instead of widening the page. */
+    position: relative;
+    scrollbar-width: thin;
+    padding-inline: var(--view-pad-inline);
+    /* Scroll shadows: two canvas-coloured covers travel with the content and hide the shadow
+       at each end, while the shadows themselves stay pinned to the edges. Without them a strip
+       that runs off-screen gives no sign that it does. */
+    background:
+      linear-gradient(to right, var(--canvas) 55%, transparent) left center /
+        var(--view-pad-inline) 100% no-repeat local,
+      linear-gradient(to left, var(--canvas) 55%, transparent) right center /
+        var(--view-pad-inline) 100% no-repeat local,
+      linear-gradient(
+          to right,
+          color-mix(in oklab, var(--ink) 12%, transparent),
+          transparent
+        )
+        left center / var(--sp-3) 100% no-repeat scroll,
+      linear-gradient(
+          to left,
+          color-mix(in oklab, var(--ink) 12%, transparent),
+          transparent
+        )
+        right center / var(--sp-3) 100% no-repeat scroll;
+  }
+
+  .toc-list > li {
+    flex: 0 0 auto;
+  }
+
+  .toc-list > li[data-level="2"] .toc-entry,
+  .toc-list > li[data-level="3"] .toc-entry,
+  .toc-list > li[data-level="4"] .toc-entry {
+    padding-left: var(--sp-2);
+  }
+
+  .toc-entry {
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .toc-label {
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .toc-label::after {
+    content: none;
+  }
+
+  /* A strip cannot indent, so depth steps down in tone instead. */
+  .toc-list > li[data-level="2"] .toc-label,
+  .toc-list > li[data-level="3"] .toc-label,
+  .toc-list > li[data-level="4"] .toc-label {
+    color: var(--ink-subtle);
+  }
+
+  .toc-entry[aria-current="true"] .toc-label {
+    color: var(--ink);
+  }
+}
+
+/* Every highlight is its own card, the same material as a panel: a 1px border, the large radius,
+   the surface tone and no shadow. Cards are separated by space alone, tight inside a group and
+   wide before the next chapter, so there is no rule between items. */
 .hl-list {
+  --card-gap: var(--sp-2);
+  --card-pad: var(--sp-4);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--card-gap);
+}
+
+.hl-list--chapters {
+  gap: 0;
+}
+
+/* A chapter is a heading with its highlight cards hung beneath it. Nested chapters indent one
+   step per level, and each chapter's body carries a fine gutter line from the heading down to
+   the last card, with a short tick into every card. The heading is a section title, not a card,
+   so a chapter and a highlight never read as peers. */
+.hl-chapter {
+  --branch-indent: 1.75rem;
+  --line-x: var(--sp-3);
+  --branch-stop: 1.5rem;
+  position: relative;
+}
+
+/* Top-level chapters open a new stretch of the book: space and the heading do the separating. */
+.hl-list--chapters > .hl-chapter + .hl-chapter {
+  margin-top: var(--sp-7);
+}
+
+.hl-chapter-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap);
+  margin-left: var(--branch-indent);
+}
+
+/* Every direct child of a chapter body — a card or a nested chapter — carries its run of the
+   chapter's gutter line and a tick pointing at it. The run reaches across the gap below it, so
+   the line is continuous between cards; the last child's run ends at its tick instead of
+   trailing past the last card. */
+.hl-chapter-body > * {
+  position: relative;
+}
+
+.hl-chapter-body > *::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: calc(var(--card-gap) * -1);
+  left: calc(var(--line-x) - var(--branch-indent) - var(--edge, 0px));
+  width: 1px;
+  background: var(--border-strong);
+}
+
+.hl-chapter-body > *:last-child::before {
+  bottom: auto;
+  height: var(--branch-stop);
+}
+
+/* The tick runs from the line to the card's own border. */
+.hl-chapter-body > *::after {
+  content: "";
+  position: absolute;
+  top: var(--branch-stop);
+  left: calc(var(--line-x) - var(--branch-indent) - var(--edge, 0px));
+  width: calc(var(--branch-indent) - var(--line-x));
+  height: 1px;
+  background: var(--border-strong);
+}
+
+/* A card's border sits outside the box its ticks are placed in, so they step back by it. The
+   tick meets the first line of the card's quote. */
+.hl-chapter-body > .hl {
+  --branch-stop: 1.5rem;
+  --edge: 1px;
+}
+
+/* A nested chapter is a node on its parent's line: its tick points at its heading, and its own
+   body opens its own line for the cards beneath it. Padding, not margin, so the parent's line
+   stays continuous across the space above a section. */
+.hl-chapter-body > .hl-chapter {
+  --branch-stop: calc(var(--sp-4) + var(--sp-3));
+  padding-top: var(--sp-4);
+}
+
+/* Headings are not boxes, so their tick stops short of the eyebrow instead of touching it. */
+.hl-chapter-body > .hl-chapter::after {
+  width: calc(var(--branch-indent) - var(--line-x) - var(--sp-2));
+}
+
+/* Cards outside every chapter are attached to nothing: the same cards, under a label, with no
+   gutter line and no ticks. The missing connector is what marks them. */
+.hl-chapter--unknown > .hl-chapter-body {
+  margin-left: 0;
+}
+
+.hl-chapter--unknown > .hl-chapter-body > *::before,
+.hl-chapter--unknown > .hl-chapter-body > *::after {
+  content: none;
+}
+
+/* A chapter whose titling annotation is not in the list (filtered out) still needs its name
+   above its cards, so it gets a head without a card. */
+.hl-chapter-head {
+  display: block;
+  padding: var(--sp-1) 0 var(--sp-2);
+}
+
+/* The unknown bucket is named, not headlined: it is not a chapter the book claims. */
+.hl-chapter-title {
+  margin: 0;
+  color: var(--ink-muted);
+  font-family: var(--font-ui);
+  font-size: var(--t-micro);
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
 .hl {
+  position: relative;
+  padding: 0 var(--card-pad);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
   background: var(--surface);
-  overflow: hidden;
   transition: border-color var(--dur) var(--ease);
 }
 
@@ -876,8 +1131,63 @@ td {
   border-color: var(--border-strong);
 }
 
+/* Open is the current position: the card takes the accent border rather than an accent wash,
+   because the wash was not tuned for the subtle ink used inside a card and axe measured it
+   below 4.5:1. */
 .hl[data-open="true"] {
   border-color: var(--accent);
+}
+
+/* A chapter's heading is a section title: no box, its text on the column's left edge. Hover and
+   open still lift a surface behind it, reaching past the text by the inset. */
+.hl--chapter-head {
+  --row-inset: var(--sp-3);
+  margin-inline: calc(var(--row-inset) * -1);
+  /* The right inset matches a card's border and padding so every weight pip shares a column. */
+  padding: 0 calc(var(--row-inset) + var(--card-pad) + 1px) var(--sp-1) var(--row-inset);
+  border-color: transparent;
+  border-width: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  transition: background-color var(--dur) var(--ease);
+}
+
+.hl--chapter-head .hl-summary {
+  padding-top: var(--sp-1);
+  padding-bottom: var(--sp-2);
+}
+
+.hl--chapter-head .hl-note--summary {
+  max-width: 62ch;
+}
+
+.hl--chapter-head:hover,
+.hl--chapter-head[data-open="true"] {
+  border-color: transparent;
+  background: var(--surface);
+}
+/* The chapter filter stated next to the list it narrows: what is shown, and the way back. */
+.chapter-scope {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--accent-wash);
+  font-size: var(--t-sm);
+}
+
+.chapter-scope-name {
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.chapter-scope .btn {
+  margin-left: auto;
 }
 
 .hl-summary {
@@ -885,7 +1195,7 @@ td {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--sp-4);
   align-items: start;
-  padding: var(--sp-4);
+  padding: var(--sp-3) 0;
   width: 100%;
   text-align: left;
   cursor: pointer;
@@ -897,12 +1207,18 @@ td {
 }
 
 .hl-summary:focus-visible {
-  outline-offset: -2px;
-  border-radius: var(--r-lg);
+  outline: none;
+}
+
+/* The ring is drawn around the whole card and follows its radius. */
+.hl:has(> .hl-summary:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .hl-quote {
   display: block;
+  max-width: var(--measure-prose);
   cursor: text;
   font-family: var(--font-quote);
   font-size: var(--t-md);
@@ -918,13 +1234,14 @@ td {
   overflow: hidden;
 }
 
-/* The reader's own note is a second voice: sans against the passage's serif, quieter ink,
-   and set off by a hairline rule instead of a container so the card stays one flat surface. */
+/* The reader's own note is a second voice: sans against the passage's serif and quieter ink,
+   marked by a hairline rather than a second spine. */
 .hl-note {
   display: block;
+  max-width: var(--measure-prose);
   margin-top: var(--sp-3);
   padding-left: var(--sp-3);
-  border-left: 2px solid var(--border-strong);
+  border-left: 1px solid var(--border-strong);
   color: var(--ink-muted);
   font-size: var(--t-sm);
   line-height: 1.5;
@@ -953,20 +1270,46 @@ td {
   color: var(--ink-subtle);
   font-size: var(--t-micro);
   font-weight: 600;
+  line-height: 1.2;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
+/* Every level has its own size: a chapter opens a stretch of the book, a section steps in, a
+   subsection is quieter still. A heading is structure, so it is never truncated: the title is
+   shown in full, balanced across lines. */
 .hl-quote--heading {
+  max-width: 44ch;
   font-size: var(--t-lg);
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.25;
   text-wrap: balance;
 }
 
+.hl-heading[data-level="1"] .hl-quote--heading {
+  font-size: var(--t-xl);
+  font-weight: 500;
+  line-height: 1.18;
+}
+
+.hl-heading[data-level="2"] .hl-quote--heading {
+  font-size: var(--t-lg);
+  font-weight: 500;
+}
+
+.hl-heading[data-level="3"] .hl-quote--heading,
+.hl-heading[data-level="4"] .hl-quote--heading {
+  font-size: var(--t-md);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+/* A title is not a passage: the collapsed preview never clips it. */
 .hl[data-open="false"] .hl-quote--heading {
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  overflow: visible;
 }
 
 .hl-note--summary {
@@ -1014,8 +1357,10 @@ td {
   background: var(--accent);
 }
 
+/* The body inherits the piece's own inset: adding it again would set the expanded content a
+   step in from the quote it belongs to. */
 .hl-body {
-  padding: 0 var(--sp-4) var(--sp-4);
+  padding: 0 0 var(--sp-4);
   display: grid;
   gap: var(--sp-4);
 }
@@ -1068,19 +1413,19 @@ td {
   font-style: italic;
 }
 
-/* A stitched passage is one quoted item: the fragments read as one sentence again, and the
-   ellipses where they meet carry the accent so the seam is visible without a badge saying so. */
-.hl-stitch-sep {
-  color: var(--accent-ink);
-  padding: 0 0.15em;
+/* A linked passage reads as one sentence again. The fact that it was assembled is stated in a
+   sentence of its own, never drawn between the reader's words. */
+.hl-stitch-count {
+  color: var(--ink-muted);
+  font-size: var(--t-sm);
 }
 
-.hl-stitch-count {
-  color: var(--ink-subtle);
-  font-size: var(--t-micro);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+/* The whole row toggles, but the words say what opening it gives you. */
+.hl-stitch-toggle {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 0.18em;
 }
 
 .hl-stitch-intro {
@@ -1089,7 +1434,7 @@ td {
 }
 
 /* The fragments stay individually readable: each is a row of the same list, numbered in the
-   reading order it was stitched from, and separated by a hairline rather than a container. */
+   reading order it was stitched from, and separated by a hairline inside the one card. */
 .hl-fragments {
   display: grid;
   gap: 0;
@@ -1773,7 +2118,7 @@ select.control {
   padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--border-strong);
   border-radius: var(--r-md);
-  background: var(--surface-sunk);
+  background: color-mix(in oklab, var(--accent) 14%, var(--surface-sunk));
 }
 
 .secret code {
@@ -2116,6 +2461,7 @@ dialog[open] {
   }
 
   .view {
+    --view-pad-inline: var(--sp-4);
     padding: var(--sp-4);
   }
 
@@ -2223,8 +2569,28 @@ dialog[open] {
     content: " highlights";
   }
 
-  .hl-summary {
-    grid-template-columns: minmax(0, 1fr);
+  /* A phone has no room for a margin column, so the contents strip keeps the same entries in
+     one horizontal run; the spacing below it is the list's, not the strip's. */
+  .book-toc {
+    margin-bottom: var(--sp-1);
+  }
+
+  /* A phone has less room for the tree: the steps shrink, and a chapter title steps down a
+     size so it still fits without pushing the pips off the row. */
+  .hl-chapter {
+    --branch-indent: 1.25rem;
+  }
+
+  .hl-list {
+    --card-pad: var(--sp-3);
+  }
+
+  .hl-heading[data-level="1"] .hl-quote--heading {
+    font-size: var(--t-lg);
+  }
+
+  .hl-chapter-head {
+    gap: var(--sp-2);
   }
 
   /* No physical keyboard: the hint line is noise on a phone. */
@@ -2247,4 +2613,168 @@ dialog[open] {
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* Alternative: Readwise-style banners. A chapter opens with a full-width tinted band holding its
+   title and summary; the cards below it follow in plain sequence, flush with the column, with
+   no gutter line, ticks or indentation. Each card carries its own chapter crumb. */
+.hl-chapter-body {
+  margin-left: 0;
+}
+
+.hl-chapter-body > *::before,
+.hl-chapter-body > *::after {
+  content: none;
+}
+
+.hl-chapter-body > .hl-chapter {
+  padding-top: 0;
+  margin-top: var(--sp-6);
+}
+
+.hl-chapter {
+  margin-top: var(--sp-7);
+}
+
+.hl-chapter--unknown {
+  margin-top: var(--sp-6);
+}
+
+.hl-chapter-head,
+.hl--chapter-head {
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-3) calc(var(--card-pad) + 1px) var(--sp-3) var(--card-pad);
+  border: 0;
+  border-radius: var(--r-md);
+  background: color-mix(in oklab, var(--accent) 14%, var(--surface-sunk));
+}
+
+.hl--chapter-head .hl-summary {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.hl--chapter-head:hover {
+  background: var(--accent-wash);
+}
+
+.hl--chapter-head[data-open="true"] {
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.hl-eyebrow {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.hl-chapter .hl-chapter .hl-chapter-head,
+.hl-chapter .hl-chapter .hl--chapter-head {
+  background: color-mix(in oklab, var(--accent) 7%, var(--surface-sunk));
+}
+
+.hl-chapter .hl-chapter .hl--chapter-head:hover,
+.hl-chapter .hl-chapter .hl--chapter-head[data-open="true"] {
+  background: var(--accent-wash);
+}
+
+.hl-chapter--unknown > .hl-chapter-head {
+  padding-block: var(--sp-1);
+  background: transparent;
+}
+
+.hl-chapter--unknown .hl-chapter-title {
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--t-sm);
+}
+
+.hl-crumb {
+  display: block;
+  margin-bottom: var(--sp-1);
+  font-size: var(--t-micro);
+  line-height: 1.35;
+}
+
+[data-theme="dark"] .hl-chapter-head,
+[data-theme="dark"] .hl--chapter-head {
+  background: color-mix(in oklab, var(--accent) 16%, var(--surface));
+}
+
+[data-theme="dark"] .hl-chapter .hl-chapter .hl-chapter-head,
+[data-theme="dark"] .hl-chapter .hl-chapter .hl--chapter-head {
+  background: color-mix(in oklab, var(--accent) 8%, var(--surface));
+}
+
+[data-theme="dark"] .hl--chapter-head:hover,
+[data-theme="dark"] .hl--chapter-head[data-open="true"],
+[data-theme="dark"] .hl-chapter .hl-chapter .hl--chapter-head:hover {
+  background: var(--accent-wash);
+}
+
+[data-theme="dark"] .hl-chapter--unknown > .hl-chapter-head {
+  background: transparent;
+}
+
+/* Banner tiers: the tint steps down with depth and a bar marks every nested level, so the
+   three levels stay distinguishable without indentation. */
+.hl-chapter {
+  --banner-base: var(--surface-sunk);
+  --tier-mix: 15%;
+}
+
+[data-theme="dark"] .hl-chapter {
+  --banner-base: var(--surface);
+  --tier-mix: 17%;
+}
+
+.hl-chapter[data-level="2"] {
+  --tier-mix: 9%;
+}
+
+.hl-chapter[data-level="3"],
+.hl-chapter[data-level="4"] {
+  --tier-mix: 4%;
+}
+
+.hl-chapter > .hl-chapter-head,
+.hl-chapter > .hl--chapter-head,
+.hl-chapter .hl-chapter > .hl-chapter-head,
+.hl-chapter .hl-chapter > .hl--chapter-head {
+  background: color-mix(in oklab, var(--accent) var(--tier-mix), var(--banner-base));
+}
+
+.hl-chapter[data-level="2"] > .hl-chapter-head,
+.hl-chapter[data-level="2"] > .hl--chapter-head {
+  box-shadow: inset 4px 0 0 color-mix(in oklab, var(--accent) 60%, transparent);
+}
+
+.hl-chapter[data-level="3"] > .hl-chapter-head,
+.hl-chapter[data-level="3"] > .hl--chapter-head,
+.hl-chapter[data-level="4"] > .hl-chapter-head,
+.hl-chapter[data-level="4"] > .hl--chapter-head {
+  box-shadow: inset 4px 0 0 color-mix(in oklab, var(--accent) 35%, transparent);
+}
+
+.hl-chapter > .hl--chapter-head:hover,
+.hl-chapter > .hl--chapter-head[data-open="true"] {
+  background: var(--accent-wash);
+}
+
+.hl-chapter--unknown > .hl-chapter-head {
+  background: transparent;
+  box-shadow: none;
+}
+
+.hl-parents {
+  display: block;
+  margin-bottom: var(--sp-1);
+  font-size: var(--t-micro);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }

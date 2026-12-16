@@ -198,7 +198,7 @@ the CLI, the web UI and the recap composers. No chapters, tags or stitches table
 | D5 | Learning date vs. reported reading date | Split: `created_at` = learned, `added_on` = reported or NULL; existing rows get `added_on = NULL` |
 | D6 | How a Kindle note clipping finds its highlight | Match on `(book, position kind, position start)`, never on note text; unmatched notes become note-only annotations |
 | D7 | CLI surface | New `relego highlights` group: `list --book --chapter --tag --search`, `chapters --book` |
-| D8 | Web surface | Highlights page gains headings, notes, tag chips, chapter table of contents and filters; no new route |
+| D8 | Web surface | Highlights page gains headings, notes, tag chips, a contents list and filters; no new route. **Deliberate fallback:** a book without a level-1 marker has no named chapters in the contents (FR-026 is unchanged and the API still reports `hasTableOfContents: false`), but the page still shows the contents with **All highlights** (the book's real total) and **Unknown chapter** (its own count), and heads the list with the unknown chapter, so the unknown chapter stays reachable in every book (FR-027) |
 | A1 | **ADR?** Annotation vocabulary and provenance model (`.hN` / `.cN` / `.tag` grammar, derived chapters and stitches, split of `created_at` and `added_on`) | **Resolved: approved** — recorded as [ADR-009](../../docs/adr/009-reading-annotations-vocabulary-and-derived-context.md), which also cross-links the revised `[my note] ` handling in ADR-005 and ADR-008 |
 
 ## Delivery notes

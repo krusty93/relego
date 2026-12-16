@@ -18,6 +18,7 @@ export default defineConfig({
       "/settings": "http://localhost:8080",
       "/status": "http://localhost:8080",
       "/sync": "http://localhost:8080",
+      "/tags": "http://localhost:8080",
     },
   },
 });

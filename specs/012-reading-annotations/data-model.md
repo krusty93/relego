@@ -152,7 +152,7 @@ title.
 
 | Field | Rule |
 |-------|------|
-| `HasTableOfContents` | `true` iff the book has at least one `heading_level = 1` annotation (FR-026). Otherwise the web UI and CLI offer no chapter navigation at all |
+| `HasTableOfContents` | `true` iff the book has at least one `heading_level = 1` annotation (FR-026). Otherwise there are no named chapters: the CLI `highlights chapters` reports that the book has none, and the web contents lists **All highlights** and **Unknown chapter** only (the deliberate web fallback in plan.md D8 — no chapter is invented, and the unknown chapter stays reachable per FR-027) |
 | `Chapters` | level-ordered list as above |
 | `UnknownChapter` | always present; `Id = null`, `Title` is a localised "Unknown chapter", holds every annotation before the first heading |
 
