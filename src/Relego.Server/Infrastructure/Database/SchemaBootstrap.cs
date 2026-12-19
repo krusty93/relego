@@ -614,7 +614,8 @@ public sealed class SchemaBootstrap
 
         var connectionString = new SqliteConnectionStringBuilder
         {
-            DataSource = dbPath
+            DataSource = dbPath,
+            Pooling = false
         }.ToString();
 
         await using var connection = new SqliteConnection(connectionString);
