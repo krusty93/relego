@@ -7,6 +7,10 @@
     <RelegoExtensionVersion>0.2.0</RelegoExtensionVersion>
     <PollyVersion>8.6.6</PollyVersion>
     <MicrosoftDataSqliteVersion>11.0.1</MicrosoftDataSqliteVersion>
+    <SerilogVersion>4.4.2</SerilogVersion>
+    <SerilogExtensionsHostingVersion>11.0.1</SerilogExtensionsHostingVersion>
+    <DapperVersion>2.1.100</DapperVersion>
+    <QuartzVersion>3.22.10</QuartzVersion>
   </PropertyGroup>
 
 </Project>
