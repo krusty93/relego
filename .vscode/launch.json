@@ -19,7 +19,7 @@
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "build: Relego.Server",
-            "program": "${workspaceFolder}/src/Relego.Server/bin/Debug/net10.0/Relego.Server.dll",
+            "program": "${workspaceFolder}/src/Relego.Server/bin/Debug/net11.0/Relego.Server.dll",
             "args": [],
             "cwd": "${workspaceFolder}/src/Relego.Server",
             "launchSettingsFilePath": "${workspaceFolder}/src/Relego.Server/Properties/launchSettings.json",
