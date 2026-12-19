@@ -19,7 +19,7 @@ Relego is single-user and unauthenticated by design. Do not add multi-user suppo
 
 ## Technology Constraints
 
-- **Language:** C# / .NET 10 — no mixing of languages or runtimes
+- **Language:** C# / .NET 11 — no mixing of languages or runtimes
 - **Storage:** SQLite at `/data/relego.db` — no second database container
 - **Logging:** Serilog with file and SQLite sinks — no raw `Console.WriteLine` for diagnostic output
 - **Email:** MailKit with user-provided SMTP — no third-party email SaaS
