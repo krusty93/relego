@@ -2,6 +2,14 @@
 
   <Import Project="..\PackageVersions.props" />
 
+  <PropertyGroup>
+    <Version>$(RelegoServerVersion)</Version>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseRidGraph>true</UseRidGraph>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Relego.Core\Relego.Core.csproj" />
     <ProjectReference Include="..\relego.web\relego.web.esproj">
@@ -22,14 +30,6 @@
     <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
   </ItemGroup>
-
-  <PropertyGroup>
-    <Version>$(RelegoServerVersion)</Version>
-    <TargetFramework>net11.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <UseRidGraph>true</UseRidGraph>
-  </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Relego.Tests" />

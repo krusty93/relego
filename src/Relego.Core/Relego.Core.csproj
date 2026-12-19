@@ -1,17 +1,16 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <Import Project="..\PackageVersions.props" />
 
   <PropertyGroup>
     <Version>$(RelegoCoreVersion)</Version>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="$(MicrosoftDataSqliteVersion)" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

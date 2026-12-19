@@ -6,7 +6,7 @@
     <RelegoServerVersion>0.22.0</RelegoServerVersion>
     <RelegoExtensionVersion>0.2.0</RelegoExtensionVersion>
     <PollyVersion>8.6.6</PollyVersion>
-    <MicrosoftDataSqliteVersion>10.0.5</MicrosoftDataSqliteVersion>
+    <MicrosoftDataSqliteVersion>11.0.1</MicrosoftDataSqliteVersion>
   </PropertyGroup>
 
 </Project>
