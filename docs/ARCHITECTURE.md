@@ -1,4 +1,4 @@
-﻿# Architecture — Relego
+# Architecture — Relego
 
 **Version:** 0.2 — Draft
 **Date:** 2026-06-02
@@ -281,7 +281,7 @@ Static marketing landing page built with Astro and Tailwind CSS. Completely inde
 
 | Component                | Technology                                 | Rationale                                                 |
 |--------------------------|---------------------------------------------|-----------------------------------------------------------|
-| Language / runtime       | .NET 10 (C#)                   | Cross-platform, self-contained binaries, rich ecosystem |
+| Language / runtime       | .NET 11 (C#)                   | Cross-platform, self-contained binaries, rich ecosystem |
 | Client distribution      | Single-file binary / Docker    | Zero runtime dependency for end users                   |
 | Server distribution      | Docker container | One server-and-web artifact for self-hosted deployment |
 | Storage                  | SQLite (file in Docker volume) | Zero config, single file, no extra container            |

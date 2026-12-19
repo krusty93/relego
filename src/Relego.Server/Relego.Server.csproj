@@ -2,6 +2,14 @@
 
   <Import Project="..\PackageVersions.props" />
 
+  <PropertyGroup>
+    <Version>$(RelegoServerVersion)</Version>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseRidGraph>true</UseRidGraph>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Relego.Core\Relego.Core.csproj" />
     <ProjectReference Include="..\relego.web\relego.web.esproj">
@@ -10,26 +18,18 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="Dapper" Version="$(DapperVersion)" />
     <PackageReference Include="MailKit" Version="5.0.0" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="$(MicrosoftDataSqliteVersion)" />
     <PackageReference Include="Polly" Version="$(PollyVersion)" />
-    <PackageReference Include="Quartz.Extensions.Hosting" Version="3.22.10" />
-    <PackageReference Include="Quartz.Plugins.TimeZoneConverter" Version="3.22.10" />
-    <PackageReference Include="Quartz.Serialization.Json" Version="3.22.10" />
-    <PackageReference Include="Serilog" Version="4.4.2" />
-    <PackageReference Include="Serilog.Extensions.Hosting" Version="10.0.0" />
+    <PackageReference Include="Quartz.Extensions.Hosting" Version="$(QuartzVersion)" />
+    <PackageReference Include="Quartz.Plugins.TimeZoneConverter" Version="$(QuartzVersion)" />
+    <PackageReference Include="Quartz.Serialization.Json" Version="$(QuartzVersion)" />
+    <PackageReference Include="Serilog" Version="$(SerilogVersion)" />
+    <PackageReference Include="Serilog.Extensions.Hosting" Version="$(SerilogExtensionsHostingVersion)" />
     <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
   </ItemGroup>
-
-  <PropertyGroup>
-    <Version>$(RelegoServerVersion)</Version>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <UseRidGraph>true</UseRidGraph>
-  </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Relego.Tests" />

@@ -6,13 +6,13 @@
 
 Self-hosted tool that delivers Kindle highlight recaps to the user's Kindle via Send-to-Kindle email. Architecture: `relego` CLI (client) + `relego-server` Docker container (server).
 
-**Stack:** C# / .NET 10 · SQLite (`/data/relego.db`) · Serilog · MailKit · Quartz.NET · Spectre.Console · REST HTTP (no auth, MVP)
+**Stack:** C# / .NET 11 · SQLite (`/data/relego.db`) · Serilog · MailKit · Quartz.NET · Spectre.Console · REST HTTP (no auth, MVP)
 
 **Solution:** `src/Relego.slnx` → Core · Server · Cli · Tests. Web UI in `src/relego.web` (React/Vite); landing page in `src/landing` (Astro)
 
 ## Build and test commands
 
-Prerequisites: .NET 10 SDK and Docker. Node.js 26+ and pnpm (via Corepack) only when touching `src/relego.web`, `src/relego.extension`, or `src/landing`; run `pnpm install` once at the repository root. Full setup details in [CONTRIBUTING.md](./CONTRIBUTING.md).
+Prerequisites: .NET 11 SDK and Docker. Node.js 26+ and pnpm (via Corepack) only when touching `src/relego.web`, `src/relego.extension`, or `src/landing`; run `pnpm install` once at the repository root. Full setup details in [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 **Build:**
 

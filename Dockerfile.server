@@ -2,7 +2,7 @@ FROM node:26-bookworm-slim AS node
 # Node.js 26 no longer bundles Corepack; install it so the pnpm version keeps coming from `packageManager`.
 RUN npm install -g corepack@0.36.0 && corepack enable
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS server-build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS server-build
 WORKDIR /src
 
 COPY --from=node /usr/local/ /usr/local/
@@ -27,7 +27,7 @@ RUN dotnet publish Relego.Server/Relego.Server.csproj \
     --output /out \
     --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 
 COPY --from=server-build /out/ ./

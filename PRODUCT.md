@@ -34,7 +34,6 @@ E-ink first and self-hosted. Recaps arrive as native documents on the reading de
 ## Capabilities and Constraints
 
 - Components: `relego` CLI, `relego-server` Docker container, and a self-hosted web UI (`src/relego.web`, React).
-- Stack: C# / .NET 10, SQLite at `/data/relego.db`, Serilog, MailKit, Quartz.NET, REST HTTP with no auth in the MVP.
 - Import sources today: Kindle and Kobo. If both are connected, both are imported in one run, and a per-source failure is reported without aborting the other.
 - Delivery channels: Send-to-Kindle email (Kindle) and regular inbox HTML email (used by Kobo users, since Kobo has no Send-to-Kindle address). Both can be active at once.
 - Default schedule is daily at 18:00 server local time; recap size defaults to 5 highlights and is configurable from 1 to 15.
