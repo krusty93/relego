@@ -7,8 +7,7 @@
 
 ## Prerequisites
 
-- Node.js 24 installed (`node --version`)
-- pnpm installed through Corepack (`corepack enable`, then `pnpm --version`)
+- Node.js and pnpm installed through mise (`mise install node pnpm`); [activate mise in your shell](https://mise.jdx.dev/cli/activate.html) before running the commands below.
 
 The landing page is **completely independent** from the .NET solution. You do not need the .NET SDK to work on it. It is one package of the repository-wide pnpm workspace, so dependencies are installed once from the repository root.
 

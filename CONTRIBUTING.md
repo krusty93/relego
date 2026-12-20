@@ -4,26 +4,30 @@ Thank you for your interest in contributing. Relego uses an issue-first workflow
 
 If you are changing user-facing behavior, review [README.md](README.md) and [docs/DX.md](docs/DX.md) first so the implementation, wording, and examples stay aligned.
 
-## Minimum first contribution path
+## Development setup
 
-For a first contribution, prefer a small issue labeled `documentation` or `good first issue`.
-
-1. Pick an existing issue, or open one with the appropriate template.
-2. Comment on the issue so work is not duplicated.
-3. Create a branch from `main`.
-4. Make one focused change.
-5. Run the smallest relevant validation.
-6. Open a PR to `main` using the pull request template, closing the issue with `Closes #<issue-number>` in the body.
+Open the repository in the dev container, or [install mise](https://mise.jdx.dev/getting-started.html) locally. From the repository root, review `mise.toml`, then run:
 
 ```sh
-git checkout main
-git pull
-git checkout -b task/TXXX-short-description
+mise trust
+mise install
 ```
 
-Use `TXXX` as the issue or task number and keep the branch name short and descriptive.
+The dev container runs these steps automatically. Locally, [activate mise in your shell](https://mise.jdx.dev/cli/activate.html) to run tools directly, or prefix commands with `mise exec --` as shown below. Install [Docker](https://docs.docker.com/get-docker/) separately if you need Compose or image builds.
 
-## Issues, templates, and labels
+Install workspace dependencies once from the repository root before building the solution (which includes the web UI) or working on the browser extension or landing page:
+
+```sh
+mise exec -- pnpm install --frozen-lockfile
+mise exec -- dotnet build src/Relego.slnx
+mise exec -- dotnet test src/Relego.Tests/Relego.Tests.csproj
+mise exec -- pnpm run lint
+mise exec -- pnpm run format:check
+```
+
+Use `mise exec -- pnpm run lint:fix` and `mise exec -- pnpm run format` to apply fixes. Run component-specific scripts from the relevant directory under `src/`. Docs-only changes usually need only a proofread and link check.
+
+## Issues and pull requests
 
 Use the repository templates when opening a new issue:
 
@@ -31,12 +35,11 @@ Use the repository templates when opening a new issue:
 - [Feature request](https://github.com/Krusty93/relego/issues/new?template=feature_request.md) issues default to `enhancement`.
 - [Documentation](https://github.com/Krusty93/relego/issues/new?template=documentation.md) issues default to the `documentation` label.
 
-Feature work is tracked as a spec package under `specs/` with one linked issue; feature issues carry the `enhancement` label. Add every issue to the GitHub Project kanban right after creating it.
+For a first contribution, look for `documentation` or `good first issue`. Add new issues to the GitHub Project board and comment on the issue before starting. Branch from `main`, keep the change focused, and use the pull request template. Link the issue with `Closes #N` for ordinary changes or `Relates to #N` for spec tasks. Update tests and living docs when behavior changes.
 
 ### Spec Kit workflow for tracked features
 
-This repository uses [GitHub Spec Kit](https://github.com/github/spec-kit) with the Copilot skills integration. Use Spec Kit for tracked feature work, not for routine bug fixes, docs changes, or chores.
-
+Use [GitHub Spec Kit](https://github.com/github/spec-kit) for tracked features, not routine fixes, docs, or chores.
 
 1. Review at each checkpoint and capture user or maintainer decisions instead of letting the tool guess scope or behavior.
 2. After `spec.md` is ready, create exactly one GitHub issue for the spec and add it to the kanban. Feature issues carry the `enhancement` label, and the issue links the spec on `main`:
@@ -52,19 +55,7 @@ This repository uses [GitHub Spec Kit](https://github.com/github/spec-kit) with 
 
 The spec package is the single source of truth for the feature; issues and PRs link to it and never restate requirements. Do not add ad-hoc files under `specs/` or run spec-kit for work that is not tied to a tracked feature. Ask the user whether to record an ADR whenever a significant decision is made during spec generation.
 
-If a non-feature task is not covered by an existing label, ask a maintainer before starting broad work.
-
-## Project workflow
-
-Every issue is added to the GitHub Project kanban right after creation.
-
-Every PR should:
-
-- Target `main`.
-- Use `.github/pull_request_template.md` and reference the right issue: `Relates to #<spec issue>` for spec PRs, `Closes #<tracking issue>` for everything else.
-- Stay focused on one task.
-
-Stacked delivery uses the [`gh-stack`](https://github.com/github/gh-stack) extension (preinstalled in the dev container); layers follow the dependency and execution order in `tasks.md`:
+For stacked delivery, install the [GitHub CLI](https://cli.github.com/) and [`gh-stack`](https://github.com/github/gh-stack) extension if you aren't using the dev container:
 
 ```sh
 gh stack init task/TXXX-short-description   # first task
@@ -74,8 +65,6 @@ gh stack sync                               # after merges
 ```
 
 Parallel `[P]` tasks may run concurrently with parallel agents or separate git worktrees.
-
-For larger feature work, follow the spec-kit flow above instead of hand-editing a partial `specs/` package.
 
 ## Adding a new highlight source
 
@@ -94,63 +83,6 @@ To add a source:
 Never interpret the reader's markers in a source. `.h1`–`.h3`, `.c1`–`.cN`, `.tag` words and the retired `[my note] ` prefix belong to `Relego.Core.Parsing.AnnotationMarkerParser`, and the server applies it to the raw note once, on the way in. A source that stripped or translated markers would give the web UI, the CLI and recaps three different meanings for the same note, and the marker grammar is the reader's existing Readwise vocabulary rather than something a source may reinterpret. Reporting the note and the position is all a source has to do; chapters, tags and stitched passages follow from them (see [ADR-009](docs/adr/009-reading-annotations-vocabulary-and-derived-context.md)).
 
 Do not edit `HighlightSourceResolver`, `ClippingsImportWorkflow`, `ImportCommand`, or a central enum to add source-specific handling. There is no central enum by design: the resolver iterates the DI-registered sources and the workflow imports every resolved source with per-source failure isolation. Keeping that Open/Closed guarantee is part of the contributor contract.
-
-## Development setup
-
-### Prerequisites
-
-- [.NET 11 SDK](https://dotnet.microsoft.com/download)
-- [Docker](https://docs.docker.com/get-docker/)
-- [GitHub CLI](https://cli.github.com/) with the [`gh-stack`](https://github.com/github/gh-stack) extension for stacked PRs; the dev container installs it automatically
-- [Node.js](https://nodejs.org/) 26+ and `pnpm` (install Corepack with `npm install -g corepack`, then `corepack enable`) only if you touch `src/relego.web`, `src/relego.extension`, or `src/landing`
-
-### Common commands
-
-```sh
-dotnet build src/Relego.Server/Relego.Server.csproj
-dotnet build src/Relego.Cli/Relego.Cli.csproj
-dotnet test src/Relego.Tests/Relego.Tests.csproj
-```
-
-The JavaScript/TypeScript projects are a single pnpm workspace rooted at the repository root, so
-install the dependencies once from the root and then run the per-project scripts:
-
-```sh
-pnpm install
-cd src/landing
-pnpm run build
-```
-
-Linting and formatting for `src/relego.web`, `src/relego.extension`, and `src/landing` run from the
-repository root with [oxlint](https://oxc.rs/docs/guide/usage/linter.html) and
-[oxfmt](https://oxc.rs/docs/guide/usage/formatter.html). The rules live in `.oxlintrc.json` and the
-style in `.oxfmtrc.json`:
-
-```sh
-pnpm run lint          # fails on lint errors
-pnpm run lint:fix      # applies the safe fixes
-pnpm run format:check  # fails when a file is not formatted
-pnpm run format        # rewrites the JS/TS sources
-```
-
-`tsc --noEmit` stays the type checker; oxlint only covers what types cannot express, so the two do
-not overlap. CI runs `lint` and `format:check`, so run them before pushing.
-
-Docs-only changes usually only need a careful proofread and link/path check.
-
-## Pull request guidelines
-
-- Fill in `.github/pull_request_template.md`: a short changes summary plus the related issue or spec.
-- Add or update tests when behavior changes.
-- Update living docs when workflow, architecture, or user-facing behavior changes.
-- Keep the PR description short and factual: what changed, why it changed, and how you validated it.
-- Do not mix unrelated refactors or formatting changes into the same PR.
-
-## Reporting bugs and proposing changes
-
-- Bugs: use the bug report template and include your OS, Docker version, and `relego version` output.
-- Features: describe the problem and expected outcome before implementation details.
-- Docs: use the documentation template for wording fixes, content gaps, or process updates.
 
 ## Code of Conduct
 
