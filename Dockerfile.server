@@ -1,15 +1,18 @@
-FROM node:26-bookworm-slim AS node
-# Node.js 26 no longer bundles Corepack; install it so the pnpm version keeps coming from `packageManager`.
-RUN npm install -g corepack@0.36.0 && corepack enable
+FROM ghcr.io/jdx/mise:2026.12.12-debian AS node
+WORKDIR /
+ENV MISE_CONFIG_DIR=/
+COPY mise.toml ./
+RUN mise trust /mise.toml \
+    && mise install node pnpm \
+    && mkdir -p /tools \
+    && cp -a "$(mise where node)" /tools/node \
+    && cp -a "$(mise where pnpm)" /tools/pnpm
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS server-build
 WORKDIR /src
 
-COPY --from=node /usr/local/ /usr/local/
-
-# Corepack resolves the pnpm version from the workspace root's `packageManager` field and downloads
-# it on first use; never wait for a confirmation prompt that a non-interactive build cannot answer.
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+COPY --from=node /tools/ /tools/
+ENV PATH="/tools/node/bin:/tools/pnpm/bin:/tools/pnpm:${PATH}"
 
 # The pnpm workspace root sits one level above src/ in the repository, which is / in this image.
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml /

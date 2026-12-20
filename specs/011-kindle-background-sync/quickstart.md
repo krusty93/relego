@@ -7,7 +7,7 @@ Validation guide only; implementation detail lives in `tasks.md`. Contracts:
 
 ## Prerequisites
 
-- .NET 10 SDK, Node.js and pnpm (via Corepack), Docker (per `CONTRIBUTING.md`)
+- .NET SDK, Node.js and pnpm managed by mise; Docker (see [development setup](../../CONTRIBUTING.md#development-setup)).
 - Chrome or Firefox for manual end-to-end; **an Amazon account with Kindle-store books and
   highlights** (user-supplied; never put credentials in Relego or scripts)
 

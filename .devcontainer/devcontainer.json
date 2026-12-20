@@ -11,24 +11,16 @@
 			"version": "3.15"
 		},
     "ghcr.io/devcontainers-extra/features/uv:1": {},
-    "ghcr.io/devcontainers/features/node:2": {
-      "version": "lts"
-    },
-    "ghcr.io/devcontainers-extra/features/vercel-cli:1": {
-      "version": "latest"
+    "ghcr.io/devcontainers-extra/features/mise:1": {
+      "version": "2026.12.12"
     }
 	},
-  "postCreateCommand": [
-    "uv tool install specify-cli --from git+https://github.com/github/spec-kit.git",
-    "dotnet tool install -g Rnwood.Smtp4dev",
-    "gh extension install github/gh-stack",
-    "npm install -g corepack && corepack enable",
-    "git config rerere.enabled true"
-  ],
-  "postStartCommand": {
-    "set-workspace-as-safe-dir": "git config --global --add safe.directory ${containerWorkspaceFolder}",
-    "dotnet-https-cert": "dotnet dev-certs https"
+  "remoteUser": "vscode",
+  "remoteEnv": {
+    "PATH": "/home/vscode/.local/share/mise/shims:${containerEnv:PATH}"
   },
+  "postCreateCommand": "git config --global --add safe.directory \"$(pwd)\" && mise trust && mise install && uv tool install specify-cli --from git+https://github.com/github/spec-kit.git && mise exec -- dotnet tool install -g Rnwood.Smtp4dev && gh extension install github/gh-stack && mise exec -- npm install -g vercel && mise reshim && git config rerere.enabled true",
+  "postStartCommand": "mise exec -- dotnet dev-certs https",
   "forwardPorts": [8080, 3000, 4321, 5173],
   "portsAttributes": {
     "8080": {
