@@ -41,10 +41,8 @@ async function readPackage(browser: "chrome" | "firefox") {
 
 describe("extension release packaging", () => {
   beforeAll(() => {
-    // `pnpm` is a .cmd shim on Windows, which execFileSync cannot spawn without a shell. The command
-    // goes in as one string there so Node does not concatenate arguments into it itself.
     if (process.platform === "win32") {
-      execFileSync("pnpm.cmd run package", {
+      execFileSync("pnpm run package", {
         cwd: extensionDir,
         stdio: "inherit",
         shell: true,
