@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-11-19
-**Updated:** 2026-11-21 — corrected against the delivered code: marker edge cases (`.h0`, `.h4`, `.c0`), how a source with no position is matched, and the recap composers, which carry the note with the passage they already selected rather than deriving context.
+**Updated:** 2026-11-21 — corrected against the delivered code: marker edge cases (`.h0`, `.h4`, `.c0`), how a source with no position is matched, and the recap composers, which carry the note with the passage they already selected rather than deriving context. 2026-12-20 — [ADR-011](011-core-architecture.md) moves the marker parser and the chapter and stitch builders from `Relego.Core` to the server; the rules are unchanged.
 
 ## Context
 

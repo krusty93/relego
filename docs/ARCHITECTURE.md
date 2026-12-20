@@ -535,3 +535,4 @@ src/landing/                # Static marketing landing page (independent from .N
 | [ADR-007](adr/007-dual-channel-email-delivery.md)       | Dual-channel email delivery                  |
 | [ADR-008](adr/008-kobo-reader-sqlite-source.md)         | `KoboReader.sqlite` as Kobo highlight source |
 | [ADR-010](adr/010-anonymous-usage-telemetry.md)         | Anonymous, opt-out server usage telemetry    |
+| [ADR-011](adr/011-core-architecture.md)                 | Server-side parsing, contracts-only Core     |

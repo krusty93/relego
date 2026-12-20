@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-06-14
-**Updated:** 2026-06-25 — added the open source-registry extensibility model (§5) and multi-source import behaviour (§3); 2026-11-19 — the `[my note] ` prefix handling was revised by ADR-009, so note rows are no longer imported as prefixed highlights.
+**Updated:** 2026-06-25 — added the open source-registry extensibility model (§5) and multi-source import behaviour (§3); 2026-11-19 — the `[my note] ` prefix handling was revised by ADR-009, so note rows are no longer imported as prefixed highlights; 2026-12-20 — superseded in part by [ADR-011](011-core-architecture.md): the CLI uploads `KoboReader.sqlite` and the server reads it, so the CLI drops SQLite and detection and reading no longer share one source registry (§4, §5).
 
 ## Context
 
