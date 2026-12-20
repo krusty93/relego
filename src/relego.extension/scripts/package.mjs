@@ -112,9 +112,8 @@ function run(command, args) {
     return;
   }
 
-  // `pnpm` is a .cmd shim on Windows, which cannot be spawned without a shell. The whole line goes
-  // in as one string so Node does not concatenate arguments into it itself.
-  execFileSync([`${command}.cmd`, ...args].join(" "), {
+  // Use a shell on Windows so both pnpm.exe and the .cmd shim can be resolved.
+  execFileSync([command, ...args].join(" "), {
     cwd: extensionDir,
     stdio: "inherit",
     shell: true,
