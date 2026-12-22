@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-using Relego.Core.Parsing;
+using Relego.Server.Parsing;
 
 namespace Relego.Tests.Parsing;
 
@@ -120,6 +120,30 @@ public class ClippingsParserTests
 
         Assert.Equal("The Art of War (Annotated)", result.Books[0].Title);
         Assert.Equal("Sun Tzu", result.Books[0].Author);
+    }
+
+    [Fact]
+    public async Task ParseAsync_UsesProvidedSourceTimeZoneForLocalTimestamp()
+    {
+        var input = """
+            Dune (Frank Herbert)
+            - Your Highlight on Location 10-20 | Added on Thursday, January 1, 2026 12:00:00 AM
+
+            Passage.
+            ==========
+            """;
+        using var reader = new StringReader(input);
+        var readerTimeZone = TimeZoneInfo.CreateCustomTimeZone(
+            "reader-time-zone",
+            TimeSpan.FromHours(-8),
+            "Reader time zone",
+            "Reader time zone");
+
+        var result = await ClippingsParser.ParseAsync(reader, sourceTimeZone: readerTimeZone);
+
+        Assert.Equal(
+            new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.FromHours(-8)),
+            Assert.Single(Assert.Single(result.Books).Highlights).AddedOn);
     }
 
     [Fact]

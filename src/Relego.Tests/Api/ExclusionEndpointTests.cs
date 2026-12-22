@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Relego.Core.Contracts;
+using Relego.Server.Models;
 
 namespace Relego.Tests.Api;
 
@@ -158,7 +159,7 @@ public sealed class ExclusionEndpointTests : IDisposable
 
     private async Task SeedLibraryAsync()
     {
-        var response = await _client.PostAsJsonAsync("/highlights/import", new SyncRequest
+        await _factory.SeedLibraryAsync(new SyncRequest
         {
             Books =
             [
@@ -202,8 +203,6 @@ public sealed class ExclusionEndpointTests : IDisposable
                 }
             ]
         });
-
-        response.EnsureSuccessStatusCode();
     }
 
     private async Task<int> GetHighlightIdAsync(string text)

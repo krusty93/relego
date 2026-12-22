@@ -1,4 +1,4 @@
-using Relego.Core.Sources;
+﻿using Relego.Cli.Sources;
 using Relego.Tests.Sources.Support;
 
 namespace Relego.Tests.Sources;
@@ -8,7 +8,7 @@ public sealed class HighlightSourceResolverTests : IDisposable
     private readonly List<string> _tempDirs = [];
 
     private static HighlightSourceResolver CreateResolver()
-        => new([new KindleClippingsSource(), new KoboReaderSource()]);
+        => new([new KindleDetector(), new KoboDetector()]);
 
     private string NewTempDir()
     {
@@ -38,34 +38,25 @@ public sealed class HighlightSourceResolverTests : IDisposable
 
     // ── T029 ──────────────────────────────────────────────────────────────────
 
-    [Fact]
-    public void Resolve_ClippingsFile_RoutesToKindle()
+    [Theory]
+    [InlineData("My Clippings.txt")]
+    [InlineData("kindle-export.txt")]
+    [InlineData("my clippings.TXT")]
+    [InlineData("export.dat")]
+    public void Resolve_ExplicitFile_ReturnsSinglePathForServerDetection(string name)
     {
         var dir = NewTempDir();
-        var clippings = Path.Combine(dir, "My Clippings.txt");
+        var clippings = Path.Combine(dir, name);
         File.WriteAllText(clippings, "ignored");
 
         var resolution = CreateResolver().Resolve(clippings);
 
         Assert.True(resolution.Found);
         var resolved = Assert.Single(resolution.Sources);
-        Assert.Equal("kindle", resolved.Source.Descriptor.Id);
+        Assert.Equal(name, resolved.DisplayName);
         Assert.Equal(clippings, resolved.ResolvedPath);
-    }
-
-    [Fact]
-    public void Resolve_RenamedTxtFile_RoutesToKindle()
-    {
-        var dir = NewTempDir();
-        var clippings = Path.Combine(dir, "kindle-export.txt");
-        File.WriteAllText(clippings, "ignored");
-
-        var resolution = CreateResolver().Resolve(clippings);
-
-        Assert.True(resolution.Found);
-        var resolved = Assert.Single(resolution.Sources);
-        Assert.Equal("kindle", resolved.Source.Descriptor.Id);
-        Assert.Equal(clippings, resolved.ResolvedPath);
+        Assert.Null(resolved.ExpectedSource);
+        Assert.Equal([clippings], resolution.ProbedLocations);
     }
 
     [Fact]
@@ -81,40 +72,28 @@ public sealed class HighlightSourceResolverTests : IDisposable
 
         Assert.True(resolution.Found);
         var resolved = Assert.Single(resolution.Sources);
-        Assert.Equal("kindle", resolved.Source.Descriptor.Id);
+        Assert.Equal("Kindle", resolved.DisplayName);
+        Assert.Equal("kindle", resolved.ExpectedSource);
         Assert.Equal(clippings, resolved.ResolvedPath);
     }
 
     // ── T030 ──────────────────────────────────────────────────────────────────
 
-    [Fact]
-    public void Resolve_KoboReaderFile_RoutesToKobo()
+    [Theory]
+    [InlineData("KoboReader.sqlite")]
+    [InlineData("backup.db")]
+    [InlineData("misleading.txt")]
+    public void Resolve_KoboDatabase_ReturnsSinglePathRegardlessOfName(string name)
     {
         var dir = NewTempDir();
-        var kobo = Path.Combine(dir, "KoboReader.sqlite");
+        var kobo = Path.Combine(dir, name);
         File.Copy(TestFixtures.KoboFixturePath(), kobo);
 
         var resolution = CreateResolver().Resolve(kobo);
 
         Assert.True(resolution.Found);
         var resolved = Assert.Single(resolution.Sources);
-        Assert.Equal("kobo", resolved.Source.Descriptor.Id);
         Assert.Equal(kobo, resolved.ResolvedPath);
-    }
-
-    [Fact]
-    public void Resolve_RenamedSqliteFile_RoutesToKoboViaHeaderSniff()
-    {
-        var dir = NewTempDir();
-        var renamed = Path.Combine(dir, "backup.db");
-        File.Copy(TestFixtures.KoboFixturePath(), renamed);
-
-        var resolution = CreateResolver().Resolve(renamed);
-
-        Assert.True(resolution.Found);
-        var resolved = Assert.Single(resolution.Sources);
-        Assert.Equal("kobo", resolved.Source.Descriptor.Id);
-        Assert.Equal(renamed, resolved.ResolvedPath);
     }
 
     [Fact]
@@ -130,7 +109,8 @@ public sealed class HighlightSourceResolverTests : IDisposable
 
         Assert.True(resolution.Found);
         var resolved = Assert.Single(resolution.Sources);
-        Assert.Equal("kobo", resolved.Source.Descriptor.Id);
+        Assert.Equal("Kobo", resolved.DisplayName);
+        Assert.Equal("kobo", resolved.ExpectedSource);
         Assert.Equal(kobo, resolved.ResolvedPath);
     }
 
@@ -166,7 +146,6 @@ public sealed class HighlightSourceResolverTests : IDisposable
 
         Assert.True(resolution.Found);
         Assert.Equal(2, resolution.Sources.Count);
-        Assert.Contains(resolution.Sources, s => s.Source.Descriptor.Id == "kindle");
-        Assert.Contains(resolution.Sources, s => s.Source.Descriptor.Id == "kobo");
+        Assert.Equal(["Kindle", "Kobo"], resolution.Sources.Select(s => s.DisplayName));
     }
 }

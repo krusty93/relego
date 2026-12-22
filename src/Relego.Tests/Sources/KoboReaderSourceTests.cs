@@ -1,7 +1,8 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
-using Relego.Core.Sources;
+using Relego.Server.Sources;
 using Relego.Tests.Sources.Support;
 
 namespace Relego.Tests.Sources;
@@ -83,6 +84,8 @@ public sealed class KoboReaderSourceTests : IDisposable
             bookmarks:
             [
                 new("book-1", "real highlight"),
+                new("book-1", "   "),
+                new("book-1", null, Annotation: "\t ", Type: "note"),
                 new("book-1", Text: null, Annotation: null, Type: "dogear"),
                 new("book-1", Text: null, Annotation: null, Type: "highlight"),
             ]));
@@ -91,6 +94,35 @@ public sealed class KoboReaderSourceTests : IDisposable
 
         var highlight = Assert.Single(result.Books.SelectMany(b => b.Highlights));
         Assert.Equal("real highlight", highlight.Text);
+    }
+
+    [Fact]
+    public async Task ReadAsync_SqliteSchemaFailure_LogsOriginalExceptionAndErrorCode()
+    {
+        var db = Track(KoboTestDatabase.Create(
+            books: [new("book-1", "A Book", "Author")],
+            bookmarks: [new("book-1", "highlight")]));
+        await using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = db,
+            Mode = SqliteOpenMode.ReadWrite,
+            Pooling = false,
+        }.ToString()))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "ALTER TABLE content RENAME COLUMN Title TO BookTitle;";
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var logger = new CapturingLogger();
+        var ex = await Assert.ThrowsAsync<InvalidDataException>(() => new KoboReaderSource().ReadAsync(db, logger));
+        var sqliteException = Assert.IsType<SqliteException>(ex.InnerException);
+
+        Assert.Contains(logger.Entries, entry =>
+            entry.Exception == sqliteException
+            && entry.Level == LogLevel.Warning
+            && entry.Message.Contains(sqliteException.SqliteErrorCode.ToString(), StringComparison.Ordinal));
     }
 
     // ── T012 ──────────────────────────────────────────────────────────────────
@@ -254,7 +286,7 @@ public sealed class KoboReaderSourceTests : IDisposable
             noteText + "\n" +
             "==========\n";
         using var reader = new StringReader(kindleInput);
-        var kindleResult = await Relego.Core.Parsing.ClippingsParser.ParseAsync(reader);
+        var kindleResult = await Relego.Server.Parsing.ClippingsParser.ParseAsync(reader);
         var kindleNote = kindleResult.Books.SelectMany(b => b.Highlights).Single();
 
         // Kobo note for equivalent content.

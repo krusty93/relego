@@ -48,13 +48,6 @@ public sealed class RelegoHttpClient(HttpClient http)
     public async Task<TagsResponse> GetTagsAsync(CancellationToken ct = default)
         => (await http.GetFromJsonAsync("/tags", RelegoJsonContext.Default.TagsResponse, ct).ConfigureAwait(false))!;
 
-    public async Task<SyncResponse> PostSyncAsync(SyncRequest request, CancellationToken ct = default)
-    {
-        var response = await http.PostAsJsonAsync("/highlights/import", request, RelegoJsonContext.Default.SyncRequest, ct).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync(RelegoJsonContext.Default.SyncResponse, ct).ConfigureAwait(false))!;
-    }
-
     public async Task<SettingsResponse> GetSettingsAsync(CancellationToken ct = default)
         => (await http.GetFromJsonAsync("/settings", RelegoJsonContext.Default.SettingsResponse, ct).ConfigureAwait(false))!;
 

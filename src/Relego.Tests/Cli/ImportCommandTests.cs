@@ -1,10 +1,11 @@
+﻿using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using RichardSzalay.MockHttp;
 using Spectre.Console.Cli;
 using Relego.Cli.Commands;
 using Relego.Cli.Infrastructure;
 using Relego.Cli.Import;
-using Relego.Core.Sources;
+using Relego.Cli.Sources;
 
 namespace Relego.Tests.Cli;
 
@@ -31,9 +32,9 @@ public sealed class ImportCommandTests : IDisposable
     {
         var filePath = CreateClippingsFile(SampleClippings);
 
-        _mockHttp.When(HttpMethod.Post, "http://localhost:5000/highlights/import")
+        _mockHttp.When(HttpMethod.Post, "http://localhost:5000/imports")
             .Respond("application/json", """
-                {"newHighlights":5,"duplicateHighlights":2,"newBooks":3,"newAuthors":2}
+                {"sourceName":"Kindle","highlightsParsed":5,"booksParsed":2,"newHighlights":3,"duplicateHighlights":2,"newBooks":2,"newAuthors":2}
                 """);
 
         var exitCode = await RunImportCommand(filePath);
@@ -46,9 +47,9 @@ public sealed class ImportCommandTests : IDisposable
     {
         var filePath = CreateClippingsFile(SampleClippings, "kindle-export.txt");
 
-        _mockHttp.When(HttpMethod.Post, "http://localhost:5000/highlights/import")
+        _mockHttp.When(HttpMethod.Post, "http://localhost:5000/imports")
             .Respond("application/json", """
-                {"newHighlights":5,"duplicateHighlights":2,"newBooks":3,"newAuthors":2}
+                {"sourceName":"Kindle","highlightsParsed":5,"booksParsed":2,"newHighlights":3,"duplicateHighlights":2,"newBooks":2,"newAuthors":2}
                 """);
 
         var exitCode = await RunImportCommand(filePath);
@@ -57,13 +58,40 @@ public sealed class ImportCommandTests : IDisposable
     }
 
     [Fact]
-    public async Task Import_WithEmptyFile_ReturnsZero()
+    public async Task Import_WithoutHighlights_ReturnsZero()
     {
-        var filePath = CreateClippingsFile("");
+        var filePath = CreateClippingsFile("no highlights");
+        _mockHttp.When(HttpMethod.Post, "http://localhost:5000/imports")
+            .Respond("application/json", """{"sourceName":"Kindle","highlightsParsed":0}""");
 
         var exitCode = await RunImportCommand(filePath);
 
         Assert.Equal(0, exitCode);
+    }
+
+    [Fact]
+    public async Task Import_WhenServerRejectsFile_ReturnsOne()
+    {
+        var filePath = CreateClippingsFile("");
+        _mockHttp.When(HttpMethod.Post, "http://localhost:5000/imports")
+            .Respond(HttpStatusCode.UnprocessableEntity, "application/problem+json", """{"errors":{"file":["Empty [file]."]}}""");
+
+        Assert.Equal(1, await RunImportCommand(filePath));
+    }
+
+    [Fact]
+    public async Task Import_WhenEmptySourceAndRejectedSource_ReturnsOne()
+    {
+        CreateClippingsFile("no highlights");
+        var koboDirectory = Directory.CreateDirectory(Path.Combine(_tempDir, ".kobo"));
+        await File.WriteAllBytesAsync(Path.Combine(koboDirectory.FullName, "KoboReader.sqlite"), [0, 1, 2]);
+        _mockHttp.Expect(HttpMethod.Post, "http://localhost:5000/imports")
+            .Respond("application/json", """{"sourceName":"Kindle","highlightsParsed":0}""");
+        _mockHttp.Expect(HttpMethod.Post, "http://localhost:5000/imports")
+            .Respond(HttpStatusCode.UnprocessableEntity, "application/problem+json", """{"errors":{"file":["Invalid Kobo database."]}}""");
+
+        Assert.Equal(1, await RunImportCommand(_tempDir));
+        _mockHttp.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
@@ -79,7 +107,7 @@ public sealed class ImportCommandTests : IDisposable
     {
         var filePath = CreateClippingsFile(SampleClippings);
 
-        _mockHttp.When(HttpMethod.Post, "http://localhost:5000/highlights/import")
+        _mockHttp.When(HttpMethod.Post, "http://localhost:5000/imports")
             .Throw(new HttpRequestException("Connection refused"));
 
         var exitCode = await RunImportCommand(filePath);
@@ -96,10 +124,10 @@ public sealed class ImportCommandTests : IDisposable
         {
             var httpClient = _mockHttp.ToHttpClient();
             httpClient.BaseAddress = new Uri("http://localhost:5000");
-            return new RelegoHttpClient(httpClient);
+            return new RelegoImportHttpClient(httpClient);
         });
-        services.AddSingleton<IHighlightSource, KindleClippingsSource>();
-        services.AddSingleton<IHighlightSource, KoboReaderSource>();
+        services.AddSingleton<ISourceLocator, KindleDetector>();
+        services.AddSingleton<ISourceLocator, KoboDetector>();
         services.AddSingleton<HighlightSourceResolver>();
         services.AddTransient<ClippingsImportWorkflow>();
 

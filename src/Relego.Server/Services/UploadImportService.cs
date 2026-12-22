@@ -1,6 +1,6 @@
-using Relego.Core.Contracts;
-using Relego.Core.Parsing;
-using Relego.Core.Sources;
+﻿using Relego.Server.Models;
+using Relego.Server.Parsing;
+using Relego.Server.Sources;
 
 namespace Relego.Server.Services;
 
@@ -10,16 +10,18 @@ namespace Relego.Server.Services;
 /// <remarks>
 /// The upload is untrusted: it is written to a temp file, routed by content sniffing
 /// rather than by the client-supplied file name, and the temp file is always deleted.
-/// The parsers themselves are the same ones the CLI uses (<see cref="Relego.Core.Sources"/>),
-/// so an upload and a device import produce identical results.
+/// The CLI and the web UI both upload the original export.
 /// </remarks>
-public sealed class UploadImportService(ILogger<UploadImportService> logger)
+public sealed class UploadImportService(IEnumerable<IHighlightSource> sources, ILogger<UploadImportService> logger)
 {
-    /// <summary>Largest upload accepted, in bytes.</summary>
-    public const long MaxUploadBytes = 64L * 1024 * 1024;
+    /// <summary>Largest export accepted, in MiB, excluding multipart framing.</summary>
+    public const int MaxUploadMiB = 64;
 
-    // "SQLite format 3\0" — the 16-byte magic header every SQLite database starts with.
-    private static readonly byte[] SqliteHeader = "SQLite format 3\u0000"u8.ToArray();
+    /// <summary>Largest export accepted, in bytes.</summary>
+    public const long MaxUploadBytes = MaxUploadMiB * 1024L * 1024;
+
+    /// <summary>Guidance returned when an upload exceeds the file or request limit.</summary>
+    public static string SizeLimitMessage => $"Upload one file of at most {MaxUploadMiB} MiB. Split larger Kindle exports between complete clippings.";
 
     /// <summary>
     /// Reads <paramref name="content"/> into a temp file, detects its format, and parses it.
@@ -28,7 +30,8 @@ public sealed class UploadImportService(ILogger<UploadImportService> logger)
     public async Task<UploadImportResult> ParseAsync(
         Stream content,
         string fileName,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        TimeZoneInfo? sourceTimeZone = null)
     {
         ArgumentNullException.ThrowIfNull(content);
 
@@ -45,31 +48,60 @@ public sealed class UploadImportService(ILogger<UploadImportService> logger)
                 throw new UploadImportException("The uploaded file is empty.");
             }
 
-            var descriptor = DetectSource(tempPath);
-            IHighlightSource source = descriptor.Id == "kobo"
-                ? new KoboReaderSource()
-                : new KindleClippingsSource();
-
-            ParseResult parseResult;
+            var source = DetectSource(tempPath);
             try
             {
-                parseResult = descriptor.Id == "kobo"
-                    ? await source.ReadAsync(tempPath, logger, cancellationToken).ConfigureAwait(false)
-                    : await ClippingsParser.ParseAsync(tempPath, logger).ConfigureAwait(false);
+                var result = await source.ReadAsync(tempPath, logger, cancellationToken, sourceTimeZone).ConfigureAwait(false);
+                return new UploadImportResult(source.Descriptor, ValidateParsedResult(result, fileName));
             }
-            catch (Exception ex) when (ex is InvalidDataException or FormatException or IOException)
+            catch (Exception ex) when (ex is InvalidDataException or FormatException)
             {
                 throw new UploadImportException(
-                    $"'{fileName}' could not be read as a {descriptor.DisplayName} export: {ex.Message}",
+                    $"'{Path.GetFileName(fileName)}' could not be read as a {source.Descriptor.DisplayName} export: {ex.Message}",
                     ex);
             }
-
-            return new UploadImportResult(descriptor, parseResult);
         }
         finally
         {
             TryDelete(tempPath);
         }
+    }
+
+    private static ParseResult ValidateParsedResult(ParseResult result, string fileName)
+    {
+        var books = new List<ParsedBook>(result.Books.Count);
+        var invalidAnnotations = 0;
+
+        foreach (var book in result.Books)
+        {
+            if (string.IsNullOrWhiteSpace(book.Title))
+            {
+                throw new UploadImportException(
+                    $"'{Path.GetFileName(fileName)}' contains a book without a title. Correct the export and upload it again.");
+            }
+
+            var highlights = book.Highlights
+                .Where(highlight =>
+                {
+                    var isValid = !string.IsNullOrWhiteSpace(highlight.Text)
+                        || !string.IsNullOrWhiteSpace(highlight.Note);
+                    if (!isValid)
+                        invalidAnnotations++;
+                    return isValid;
+                })
+                .ToArray();
+
+            if (highlights.Length > 0)
+                books.Add(book with { Highlights = highlights });
+        }
+
+        if (invalidAnnotations > 0 && books.Count == 0)
+        {
+            throw new UploadImportException(
+                $"'{Path.GetFileName(fileName)}' contains no annotations with text or a note. Remove blank entries and upload it again.");
+        }
+
+        return result with { Books = books };
     }
 
     /// <summary>Converts a parse result into the shared bulk-import request shape.</summary>
@@ -114,8 +146,7 @@ public sealed class UploadImportService(ILogger<UploadImportService> logger)
 
             if (written > MaxUploadBytes)
             {
-                throw new UploadImportException(
-                    $"The uploaded file is larger than {MaxUploadBytes / (1024 * 1024)} MB.");
+                throw new UploadImportException(SizeLimitMessage);
             }
 
             await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
@@ -124,41 +155,23 @@ public sealed class UploadImportService(ILogger<UploadImportService> logger)
         return written;
     }
 
-    private static SourceDescriptor DetectSource(string path)
+    private IHighlightSource DetectSource(string path)
     {
-        if (HasSqliteHeader(path))
-        {
-            return new SourceDescriptor("kobo", "Kobo");
-        }
+        Span<byte> sample = stackalloc byte[512];
+        using var stream = File.OpenRead(path);
+        var read = stream.ReadAtLeast(sample, sample.Length, throwOnEndOfStream: false);
 
-        if (LooksLikeText(path))
+        foreach (var source in sources)
         {
-            return new SourceDescriptor("kindle", "Kindle");
+            if (source.CanRead(sample[..read]))
+                return source;
         }
 
         throw new UploadImportException(
             "Unrecognised file. Upload a Kindle 'My Clippings.txt' or a Kobo 'KoboReader.sqlite'.");
     }
 
-    private static bool HasSqliteHeader(string path)
-    {
-        Span<byte> header = stackalloc byte[16];
-        using var stream = File.OpenRead(path);
-        var read = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
-        return read >= header.Length && header.SequenceEqual(SqliteHeader);
-    }
-
-    private static bool LooksLikeText(string path)
-    {
-        Span<byte> sample = stackalloc byte[512];
-        using var stream = File.OpenRead(path);
-        var read = stream.ReadAtLeast(sample, sample.Length, throwOnEndOfStream: false);
-
-        // A NUL byte in the first block means binary; Kindle exports are UTF-8 text.
-        return !sample[..read].Contains((byte)0);
-    }
-
-    private static void TryDelete(string path)
+    private void TryDelete(string path)
     {
         try
         {
@@ -167,9 +180,9 @@ public sealed class UploadImportService(ILogger<UploadImportService> logger)
                 File.Delete(path);
             }
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Best-effort cleanup; a leftover temp file is harmless.
+            logger.LogWarning(ex, "Could not delete the temporary export at {Path}", path);
         }
     }
 }

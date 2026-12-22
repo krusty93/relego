@@ -1,8 +1,8 @@
 ﻿using System.Globalization;
 using Microsoft.Data.Sqlite;
-using Relego.Core.Contracts;
 using Relego.Server.Data;
 using Relego.Server.Infrastructure.Database;
+using Relego.Server.Models;
 
 namespace Relego.Tests.Data;
 

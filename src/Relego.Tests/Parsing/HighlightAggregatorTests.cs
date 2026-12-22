@@ -1,4 +1,4 @@
-﻿using Relego.Core.Parsing;
+﻿using Relego.Server.Parsing;
 
 namespace Relego.Tests.Parsing;
 

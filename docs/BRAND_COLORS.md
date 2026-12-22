@@ -26,7 +26,7 @@ Implementations derive their own semantic tokens from the canonical palette:
 
 - `src/landing/styles/global.css` uses the canonical palette for the public site.
 - `src/relego.web/src/styles/tokens.css` contains the product UI's derived tokens. Its light-mode accent variants preserve contrast because the raw `#b56b39` accent is not suitable for normal-sized text or white button text.
-- `src/Relego.Core/Branding/BrandColors.cs` contains the CLI mapping.
+- `src/Relego.Server/Branding/BrandColors.cs` supplies the EPUB palette.
 
 ## Contrast targets
 

@@ -223,6 +223,8 @@ export const api = {
     new Promise<ImportResponse>((resolve, reject) => {
       const form = new FormData();
       form.append("file", file);
+      const timeZoneId = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (timeZoneId) form.append("timeZoneId", timeZoneId);
 
       const xhr = new XMLHttpRequest();
       xhr.open("POST", "/imports");

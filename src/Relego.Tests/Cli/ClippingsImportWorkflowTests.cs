@@ -1,224 +1,194 @@
-using System.Net;
-using System.Text;
-using System.Text.Json;
+﻿using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
-using Relego.Cli.Infrastructure;
 using Relego.Cli.Import;
-using Relego.Core.Sources;
-using Relego.Core.Contracts;
+using Relego.Cli.Infrastructure;
+using Relego.Cli.Sources;
+using Relego.Tests.Sources.Support;
+using RichardSzalay.MockHttp;
 
 namespace Relego.Tests.Cli;
 
 public sealed class ClippingsImportWorkflowTests : IDisposable
 {
-    private readonly string _tempDir;
+    private readonly MockHttpMessageHandler _handler = new();
+    private readonly HttpClient _client;
+    private readonly ClippingsImportWorkflow _workflow;
 
     public ClippingsImportWorkflowTests()
     {
-        _tempDir = Path.Combine(Path.GetTempPath(), $"relego-import-workflow-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_tempDir);
+        _client = _handler.ToHttpClient();
+        _client.BaseAddress = new Uri("http://localhost:5000");
+        _workflow = new ClippingsImportWorkflow(
+            new RelegoImportHttpClient(_client),
+            new HighlightSourceResolver([new KindleDetector(), new KoboDetector()]),
+            NullLogger<ClippingsImportWorkflow>.Instance);
     }
 
     public void Dispose()
     {
-        if (Directory.Exists(_tempDir))
+        _client.Dispose();
+        _handler.Dispose();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_StreamsOriginalFileAndUsesServerSummary()
+    {
+        var path = TestFixtures.KoboFixturePath();
+        _handler.Expect(HttpMethod.Post, "/imports").Respond(async request =>
         {
-            Directory.Delete(_tempDir, recursive: true);
+            var form = Assert.IsType<MultipartFormDataContent>(request.Content);
+            Assert.Equal(2, form.Count());
+            var file = Assert.IsType<StreamContent>(form.Single(content =>
+                content.Headers.ContentDisposition!.Name!.Trim('"') == "file"));
+            Assert.Equal("file", file.Headers.ContentDisposition!.Name!.Trim('"'));
+            Assert.Equal(Path.GetFileName(path), file.Headers.ContentDisposition.FileName!.Trim('"'));
+            Assert.Equal(await File.ReadAllBytesAsync(path), await file.ReadAsByteArrayAsync());
+            var timeZone = form.Single(content =>
+                content.Headers.ContentDisposition!.Name!.Trim('"') == "timeZoneId");
+            var localTimeZoneId = TimeZoneInfo.Local.Id;
+            var expectedTimeZoneId = TimeZoneInfo.TryConvertWindowsIdToIanaId(localTimeZoneId, out var ianaTimeZoneId)
+                ? ianaTimeZoneId
+                : localTimeZoneId;
+            Assert.Equal(expectedTimeZoneId, await timeZone.ReadAsStringAsync());
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""
+                    {"source":"kobo","sourceName":"Kobo","highlightsParsed":17,"booksParsed":4,"newHighlights":5,"duplicateHighlights":12}
+                    """)
+            };
+        });
+
+        var outcome = await _workflow.ExecuteAsync(new ClippingsImportOptions { FilePath = path });
+
+        _handler.VerifyNoOutstandingExpectation();
+        Assert.Equal(ClippingsImportStatus.Succeeded, outcome.Status);
+        Assert.Equal("Kobo", outcome.SourceName);
+        Assert.Equal(17, outcome.Response!.HighlightsParsed);
+        Assert.Equal(4, outcome.Response.BooksParsed);
+        Assert.Equal(5, outcome.Response.NewHighlights);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_DetectedKoboReportedAsKindle_IsInvalidResponse()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"relego-test-{Guid.NewGuid():N}");
+        var koboDirectory = Directory.CreateDirectory(Path.Combine(directory, ".kobo"));
+        var databasePath = Path.Combine(koboDirectory.FullName, "KoboReader.sqlite");
+        await File.WriteAllTextAsync(databasePath, "this is not a sqlite database");
+        try
+        {
+            _handler.Expect(HttpMethod.Post, "/imports")
+                .Respond("application/json", """{"source":"kindle","sourceName":"Kindle","highlightsParsed":0}""");
+
+            var outcome = await _workflow.ExecuteAsync(new ClippingsImportOptions { FilePath = directory });
+
+            Assert.Equal(ClippingsImportStatus.InvalidResponse, outcome.Status);
+            Assert.Contains("detected Kobo", outcome.Message);
+            Assert.IsType<System.Text.Json.JsonException>(outcome.Error);
+            _handler.VerifyNoOutstandingExpectation();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
         }
     }
 
     [Fact]
-    public async Task ExecuteAsync_WithValidFile_ReturnsSuccessAndPreservesSyncPayload()
+    public async Task ExecuteAsync_ExplicitFile_UsesServerDetectedSource()
     {
-        var filePath = CreateClippingsFile(SampleClippings);
-        using var handler = new CapturingHandler(_ => JsonResponse("""
-            {"newHighlights":5,"duplicateHighlights":2,"newBooks":3,"newAuthors":2}
-            """));
-        using var harness = CreateWorkflowHarness(handler);
+        _handler.Expect(HttpMethod.Post, "/imports")
+            .Respond("application/json", """{"source":"kobo","sourceName":"Kobo","highlightsParsed":0}""");
 
-        var outcome = await harness.Workflow.ExecuteAsync(new ClippingsImportOptions
-        {
-            FilePath = filePath
-        }, CancellationToken.None);
+        var outcome = await _workflow.ExecuteAsync(
+            new ClippingsImportOptions { FilePath = TestFixtures.KindleFixturePath() });
 
-        Assert.Equal(ClippingsImportStatus.Succeeded, outcome.Status);
-        Assert.NotNull(outcome.ParseResult);
-        Assert.NotNull(outcome.Response);
-        Assert.Equal(5, outcome.Response!.NewHighlights);
-        Assert.Equal(5, outcome.TotalHighlightsParsed);
-
-        var requestBody = await handler.LastRequest!.Content!.ReadAsStringAsync();
-        var request = JsonSerializer.Deserialize<SyncRequest>(requestBody, new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true
-        });
-
-        Assert.NotNull(request);
-        Assert.Collection(request!.Books,
-            pragmatic =>
-            {
-                Assert.Equal("The Pragmatic Programmer", pragmatic.Title);
-                Assert.Equal("David Thomas;Andrew Hunt", pragmatic.Author);
-                Assert.Equal(2, pragmatic.Highlights.Count);
-                Assert.Equal("Care About Your Craft", pragmatic.Highlights[0].Text);
-                Assert.Equal("Think! About Your Work", pragmatic.Highlights[1].Text);
-            },
-            cleanCode =>
-            {
-                Assert.Equal("Clean Code", cleanCode.Title);
-                Assert.Equal("Robert C. Martin", cleanCode.Author);
-                Assert.Equal(3, cleanCode.Highlights.Count);
-                Assert.Equal("Clean code is simple and direct.", cleanCode.Highlights[0].Text);
-                Assert.Equal("The ratio of time spent reading versus writing is well over 10 to 1.", cleanCode.Highlights[1].Text);
-                Assert.Equal("Leave the campground cleaner than you found it.", cleanCode.Highlights[2].Text);
-            });
+        Assert.Equal(ClippingsImportStatus.NoHighlightsFound, outcome.Status);
+        Assert.Equal("Kobo", outcome.SourceName);
+        _handler.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
-    public async Task ExecuteAsync_WithEmptyFile_ReturnsNoHighlightsFoundWithoutUploading()
+    public async Task ExecuteAsync_ServerReportsNoHighlights_DoesNotInferCountsFromFile()
     {
-        var filePath = CreateClippingsFile(string.Empty);
-        using var handler = new CapturingHandler(_ => throw new Xunit.Sdk.XunitException("Upload should not be attempted for an empty clippings file."));
-        using var harness = CreateWorkflowHarness(handler);
+        _handler.Expect(HttpMethod.Post, "/imports")
+            .Respond("application/json", """{"sourceName":"Kindle","highlightsParsed":0}""");
 
-        var outcome = await harness.Workflow.ExecuteAsync(new ClippingsImportOptions
-        {
-            FilePath = filePath
-        }, CancellationToken.None);
+        var outcome = await ImportAsync();
 
         Assert.Equal(ClippingsImportStatus.NoHighlightsFound, outcome.Status);
-        Assert.Equal(0, handler.RequestCount);
+        Assert.True(outcome.IsSuccessful);
+        _handler.VerifyNoOutstandingExpectation();
     }
 
     [Fact]
     public async Task ExecuteAsync_WithResolverReturningMissingFile_ReturnsFileNotFound()
     {
-        using var handler = new CapturingHandler(_ => throw new Xunit.Sdk.XunitException("Upload should not be attempted for a missing clippings file."));
-        using var harness = CreateWorkflowHarness(handler);
-
-        var outcome = await harness.Workflow.ExecuteAsync(new ClippingsImportOptions
+        var outcome = await _workflow.ExecuteAsync(new ClippingsImportOptions
         {
+            FilePath = "missing",
             ResolvePathAsync = (_, _) => ValueTask.FromResult<string?>("/missing/My Clippings.txt")
-        }, CancellationToken.None);
+        });
 
         Assert.Equal(ClippingsImportStatus.FileNotFound, outcome.Status);
-        Assert.Equal(0, handler.RequestCount);
     }
 
     [Fact]
-    public async Task ExecuteAsync_WhenParserThrows_ReturnsParseFailed()
+    public async Task ExecuteAsync_FileRejected_SurfacesValidationMessage()
     {
-        var filePath = CreateClippingsFile(SampleClippings);
-        using var handler = new CapturingHandler(_ => throw new Xunit.Sdk.XunitException("Upload should not be attempted when parsing fails."));
-        using var harness = CreateWorkflowHarness(handler);
+        _handler.Expect(HttpMethod.Post, "/imports").Respond(HttpStatusCode.UnprocessableEntity,
+            "application/problem+json", """{"errors":{"file":["Choose a complete Kobo database."]}}""");
 
-        var outcome = await harness.Workflow.ExecuteAsync(new ClippingsImportOptions
-        {
-            FilePath = filePath,
-            ParseAsync = static (_, _) => throw new InvalidDataException("boom")
-        }, CancellationToken.None);
+        var outcome = await ImportAsync();
 
-        Assert.Equal(ClippingsImportStatus.ParseFailed, outcome.Status);
-        Assert.Equal("boom", outcome.Message);
-        Assert.IsType<InvalidDataException>(outcome.Error);
-        Assert.Equal(0, handler.RequestCount);
+        Assert.Equal(ClippingsImportStatus.Rejected, outcome.Status);
+        Assert.Contains("Choose a complete Kobo database.", outcome.Message);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ProxyRejectsUpload_ExplainsLimitWithoutRequiringJson()
+    {
+        _handler.Expect(HttpMethod.Post, "/imports").Respond(HttpStatusCode.RequestEntityTooLarge, "text/html", "Too large");
+
+        var outcome = await ImportAsync();
+
+        Assert.Equal(ClippingsImportStatus.Rejected, outcome.Status);
+        Assert.Contains("64 MiB", outcome.Message);
+        Assert.Contains("proxy", outcome.Message);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ServerFailure_IsNotReportedAsBadFileOrConnectionFailure()
+    {
+        _handler.Expect(HttpMethod.Post, "/imports").Respond(HttpStatusCode.InternalServerError);
+
+        var outcome = await ImportAsync();
+
+        Assert.Equal(ClippingsImportStatus.UploadFailed, outcome.Status);
+        Assert.Contains("500", outcome.Message);
     }
 
     [Fact]
     public async Task ExecuteAsync_WhenServerIsUnreachable_ReturnsServerError()
     {
-        var filePath = CreateClippingsFile(SampleClippings);
-        using var handler = new CapturingHandler(_ => throw new HttpRequestException("Connection refused"));
-        using var harness = CreateWorkflowHarness(handler);
+        _handler.Expect(HttpMethod.Post, "/imports").Throw(new HttpRequestException("Connection refused"));
 
-        var outcome = await harness.Workflow.ExecuteAsync(new ClippingsImportOptions
-        {
-            FilePath = filePath
-        }, CancellationToken.None);
+        var outcome = await ImportAsync();
 
         Assert.Equal(ClippingsImportStatus.ServerError, outcome.Status);
-        Assert.Equal("Connection refused", outcome.Message);
-        Assert.IsType<HttpRequestException>(outcome.Error);
-        Assert.Equal(1, handler.RequestCount);
+        Assert.Contains("Connection refused", outcome.Message);
     }
 
-    private static WorkflowHarness CreateWorkflowHarness(HttpMessageHandler handler)
+    [Fact]
+    public async Task ExecuteAsync_MissingSummary_IsNotReportedAsAnEmptyImport()
     {
-        var httpClient = new HttpClient(handler)
-        {
-            BaseAddress = new Uri("http://localhost:5000")
-        };
+        _handler.Expect(HttpMethod.Post, "/imports").Respond("application/json", "{}");
 
-        return new WorkflowHarness(httpClient, new ClippingsImportWorkflow(
-            new RelegoHttpClient(httpClient),
-            new HighlightSourceResolver([new KindleClippingsSource(), new KoboReaderSource()]),
-            NullLogger<ClippingsImportWorkflow>.Instance));
+        var outcome = await ImportAsync();
+
+        Assert.Equal(ClippingsImportStatus.InvalidResponse, outcome.Status);
+        Assert.False(outcome.IsSuccessful);
     }
 
-    private string CreateClippingsFile(string content)
-    {
-        var filePath = Path.Combine(_tempDir, "My Clippings.txt");
-        File.WriteAllText(filePath, content);
-        return filePath;
-    }
-
-    private static HttpResponseMessage JsonResponse(string json)
-    {
-        return new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new StringContent(json, Encoding.UTF8, "application/json")
-        };
-    }
-
-    private sealed class CapturingHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
-    {
-        public int RequestCount { get; private set; }
-
-        public HttpRequestMessage? LastRequest { get; private set; }
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            RequestCount++;
-            LastRequest = request;
-            return Task.FromResult(responder(request));
-        }
-    }
-
-    private sealed class WorkflowHarness(HttpClient httpClient, ClippingsImportWorkflow workflow) : IDisposable
-    {
-        public ClippingsImportWorkflow Workflow { get; } = workflow;
-
-        public void Dispose()
-        {
-            httpClient.Dispose();
-        }
-    }
-
-    private const string SampleClippings = """
-        The Pragmatic Programmer (David Thomas;Andrew Hunt)
-        - Your Highlight on Location 150-152 | Added on Monday, January 15, 2024 12:30:00 PM
-
-        Care About Your Craft
-        ==========
-        The Pragmatic Programmer (David Thomas;Andrew Hunt)
-        - Your Highlight on Location 200-205 | Added on Monday, January 15, 2024 1:00:00 PM
-
-        Think! About Your Work
-        ==========
-        Clean Code (Robert C. Martin)
-        - Your Highlight on Location 50-55 | Added on Tuesday, January 16, 2024 9:00:00 AM
-
-        Clean code is simple and direct.
-        ==========
-        Clean Code (Robert C. Martin)
-        - Your Highlight on Location 100-110 | Added on Tuesday, January 16, 2024 9:30:00 AM
-
-        The ratio of time spent reading versus writing is well over 10 to 1.
-        ==========
-        Clean Code (Robert C. Martin)
-        - Your Highlight on Location 150-160 | Added on Tuesday, January 16, 2024 10:00:00 AM
-
-        Leave the campground cleaner than you found it.
-        ==========
-        """;
+    private Task<ClippingsImportOutcome> ImportAsync() =>
+        _workflow.ExecuteAsync(new ClippingsImportOptions { FilePath = TestFixtures.KindleFixturePath() });
 }

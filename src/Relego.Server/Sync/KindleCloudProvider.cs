@@ -1,5 +1,6 @@
-using Relego.Core.Contracts;
-using Relego.Core.Sources;
+﻿using Relego.Core.Contracts;
+using Relego.Server.Models;
+using Relego.Server.Sources;
 
 namespace Relego.Server.Sync;
 
@@ -189,7 +190,7 @@ public sealed class KindleCloudProvider : ICloudSyncProvider
 
     /// <summary>
     /// Converts a successful normalization result into the existing <see cref="SyncRequest"/> used by
-    /// <c>SyncRepository.ImportAsync</c>, so dedup is shared with the local import paths.
+    /// <c>SyncRepository.ImportAsync</c>, so dedup is shared with uploaded files.
     /// </summary>
     /// <param name="result">A valid normalization result.</param>
     /// <returns>The equivalent sync request.</returns>

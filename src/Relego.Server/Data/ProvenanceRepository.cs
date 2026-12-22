@@ -109,7 +109,7 @@ public sealed class ProvenanceRepository(IDbConnection connection)
         string sourceId,
         string? regionId,
         long? connectionId,
-        IReadOnlyList<Sync.CloudSyncBook> books,
+        IReadOnlyList<CloudSyncBook> books,
         IReadOnlyDictionary<string, long> observed,
         string observedAt)
     {

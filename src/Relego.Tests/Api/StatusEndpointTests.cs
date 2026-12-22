@@ -1,6 +1,7 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
 using Relego.Core.Contracts;
+using Relego.Server.Models;
 
 namespace Relego.Tests.Api;
 
@@ -25,8 +26,7 @@ public sealed class StatusEndpointTests : IDisposable
     public async Task GetStatus_AfterSeedingData_ReturnsCorrectCounts()
     {
         var syncRequest = BuildRequest(bookCount: 10, highlightsPerBook: 10, authorCount: 5);
-        var syncResponse = await _client.PostAsJsonAsync("/highlights/import", syncRequest);
-        Assert.Equal(HttpStatusCode.OK, syncResponse.StatusCode);
+        await _factory.SeedLibraryAsync(syncRequest);
 
         var response = await _client.GetAsync("/status");
 

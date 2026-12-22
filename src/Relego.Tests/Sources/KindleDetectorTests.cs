@@ -1,4 +1,4 @@
-﻿using Relego.Core.Sources;
+﻿using Relego.Cli.Sources;
 
 namespace Relego.Tests.Cli;
 

@@ -1,5 +1,5 @@
-﻿using Relego.Core.Annotations;
-using Relego.Core.Parsing;
+﻿using Relego.Server.Annotations;
+using Relego.Server.Parsing;
 
 namespace Relego.Tests.Parsing;
 

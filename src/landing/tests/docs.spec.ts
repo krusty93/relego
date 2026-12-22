@@ -199,7 +199,7 @@ test.describe("Docs", () => {
     await expect(
       page
         .locator(".sl-markdown-content")
-        .getByText("If you prefer a terminal, you can use the"),
+        .getByText("Both upload the entire file to your Relego server."),
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "CLI" }).first(),
