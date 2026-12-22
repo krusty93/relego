@@ -1,6 +1,4 @@
-﻿using System.Net;
-using System.Net.Http.Json;
-using System.Text.Json;
+﻿using System.Net.Http.Json;
 using Relego.Core.Contracts;
 
 namespace Relego.Cli.Infrastructure;
@@ -49,48 +47,6 @@ public sealed class RelegoHttpClient(HttpClient http)
 
     public async Task<TagsResponse> GetTagsAsync(CancellationToken ct = default)
         => (await http.GetFromJsonAsync("/tags", RelegoJsonContext.Default.TagsResponse, ct).ConfigureAwait(false))!;
-
-    /// <summary>Streams one complete export to the server for identification, parsing and storage.</summary>
-    public async Task<ImportResponse> ImportFileAsync(string path, CancellationToken ct = default)
-    {
-        await using var stream = File.OpenRead(path);
-        using var file = new StreamContent(stream);
-        using var form = new MultipartFormDataContent();
-        form.Add(file, "file", Path.GetFileName(path));
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/imports") { Content = form };
-        request.Headers.ExpectContinue = true;
-
-        using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge)
-        {
-            throw new HttpRequestException(
-                "Use a file up to 64 MiB. For smaller files, check the reverse proxy's request size limit.",
-                null, response.StatusCode);
-        }
-
-        if (response.StatusCode == HttpStatusCode.UnprocessableEntity)
-        {
-            ImportProblem? problem;
-            try
-            {
-                problem = await response.Content.ReadFromJsonAsync(RelegoJsonContext.Default.ImportProblem, ct).ConfigureAwait(false);
-            }
-            catch (JsonException ex)
-            {
-                throw new HttpRequestException("Check the file and upload a Kindle or Kobo export.", ex, response.StatusCode);
-            }
-
-            var message = problem?.Errors?.GetValueOrDefault("file")?.FirstOrDefault()
-                ?? problem?.Detail ?? problem?.Title ?? "Check the file and upload a Kindle or Kobo export.";
-            throw new HttpRequestException(message, null, response.StatusCode);
-        }
-
-        response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync(RelegoJsonContext.Default.ImportResponse, ct).ConfigureAwait(false);
-        return result is not null && !string.IsNullOrWhiteSpace(result.SourceName)
-            ? result
-            : throw new JsonException("Missing import summary.");
-    }
 
     public async Task<SettingsResponse> GetSettingsAsync(CancellationToken ct = default)
         => (await http.GetFromJsonAsync("/settings", RelegoJsonContext.Default.SettingsResponse, ct).ConfigureAwait(false))!;

@@ -30,7 +30,8 @@ public sealed class UploadImportService(IEnumerable<IHighlightSource> sources, I
     public async Task<UploadImportResult> ParseAsync(
         Stream content,
         string fileName,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        TimeZoneInfo? sourceTimeZone = null)
     {
         ArgumentNullException.ThrowIfNull(content);
 
@@ -50,8 +51,8 @@ public sealed class UploadImportService(IEnumerable<IHighlightSource> sources, I
             var source = DetectSource(tempPath);
             try
             {
-                var result = await source.ReadAsync(tempPath, logger, cancellationToken).ConfigureAwait(false);
-                return new UploadImportResult(source.Descriptor, result);
+                var result = await source.ReadAsync(tempPath, logger, cancellationToken, sourceTimeZone).ConfigureAwait(false);
+                return new UploadImportResult(source.Descriptor, ValidateParsedResult(result, fileName));
             }
             catch (Exception ex) when (ex is InvalidDataException or FormatException)
             {
@@ -64,6 +65,43 @@ public sealed class UploadImportService(IEnumerable<IHighlightSource> sources, I
         {
             TryDelete(tempPath);
         }
+    }
+
+    private static ParseResult ValidateParsedResult(ParseResult result, string fileName)
+    {
+        var books = new List<ParsedBook>(result.Books.Count);
+        var invalidAnnotations = 0;
+
+        foreach (var book in result.Books)
+        {
+            if (string.IsNullOrWhiteSpace(book.Title))
+            {
+                throw new UploadImportException(
+                    $"'{Path.GetFileName(fileName)}' contains a book without a title. Correct the export and upload it again.");
+            }
+
+            var highlights = book.Highlights
+                .Where(highlight =>
+                {
+                    var isValid = !string.IsNullOrWhiteSpace(highlight.Text)
+                        || !string.IsNullOrWhiteSpace(highlight.Note);
+                    if (!isValid)
+                        invalidAnnotations++;
+                    return isValid;
+                })
+                .ToArray();
+
+            if (highlights.Length > 0)
+                books.Add(book with { Highlights = highlights });
+        }
+
+        if (invalidAnnotations > 0 && books.Count == 0)
+        {
+            throw new UploadImportException(
+                $"'{Path.GetFileName(fileName)}' contains no annotations with text or a note. Remove blank entries and upload it again.");
+        }
+
+        return result with { Books = books };
     }
 
     /// <summary>Converts a parse result into the shared bulk-import request shape.</summary>

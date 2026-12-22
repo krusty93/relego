@@ -12,5 +12,9 @@ public interface IHighlightSource
     bool CanRead(ReadOnlySpan<byte> sample);
 
     /// <summary>Reads the staged export, attaching notes and removing in-file duplicates.</summary>
-    Task<ParseResult> ReadAsync(string path, ILogger? logger = null, CancellationToken cancellationToken = default);
+    Task<ParseResult> ReadAsync(
+        string path,
+        ILogger? logger = null,
+        CancellationToken cancellationToken = default,
+        TimeZoneInfo? sourceTimeZone = null);
 }

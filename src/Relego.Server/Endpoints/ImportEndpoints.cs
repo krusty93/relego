@@ -33,10 +33,12 @@ public static class ImportEndpoints
             }
 
             IFormFile? file;
+            string? sourceTimeZoneId;
             try
             {
                 var form = await request.ReadFormAsync(cancellationToken);
                 file = form.Files["file"] ?? form.Files.FirstOrDefault();
+                sourceTimeZoneId = form["timeZoneId"].FirstOrDefault();
             }
             catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
             {
@@ -65,11 +67,29 @@ public static class ImportEndpoints
             if (file.Length > UploadImportService.MaxUploadBytes)
                 return UploadTooLarge();
 
+            TimeZoneInfo? sourceTimeZone = null;
+            if (!string.IsNullOrWhiteSpace(sourceTimeZoneId))
+            {
+                try
+                {
+                    sourceTimeZone = TimeZoneInfo.FindSystemTimeZoneById(sourceTimeZoneId);
+                }
+                catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)
+                {
+                    return Results.ValidationProblem(
+                        new Dictionary<string, string[]>
+                        {
+                            ["timeZoneId"] = ["The importing device's time zone is not recognized."],
+                        },
+                        statusCode: StatusCodes.Status422UnprocessableEntity);
+                }
+            }
+
             UploadImportResult parsed;
             try
             {
                 await using var content = file.OpenReadStream();
-                parsed = await importService.ParseAsync(content, file.FileName, cancellationToken);
+                parsed = await importService.ParseAsync(content, file.FileName, cancellationToken, sourceTimeZone);
             }
             catch (UploadImportException ex)
             {

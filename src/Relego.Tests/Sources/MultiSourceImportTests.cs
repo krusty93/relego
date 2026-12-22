@@ -139,7 +139,7 @@ public sealed class MultiSourceImportTests : IDisposable
 
     private static ClippingsImportWorkflow CreateWorkflow(HttpClient httpClient, params ISourceLocator[] sources)
         => new(
-            new RelegoHttpClient(httpClient),
+            new RelegoImportHttpClient(httpClient),
             new HighlightSourceResolver(sources),
             NullLogger<ClippingsImportWorkflow>.Instance);
 }

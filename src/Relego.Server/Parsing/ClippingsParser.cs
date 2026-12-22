@@ -18,20 +18,29 @@ public static partial class ClippingsParser
     /// <summary>
     /// Parses a Kindle clippings file from a file path.
     /// </summary>
-    public static async Task<ParseResult> ParseAsync(string filePath, ILogger? logger = null, CancellationToken cancellationToken = default)
+    public static async Task<ParseResult> ParseAsync(
+        string filePath,
+        ILogger? logger = null,
+        CancellationToken cancellationToken = default,
+        TimeZoneInfo? sourceTimeZone = null)
     {
         using var reader = new StreamReader(filePath, detectEncodingFromByteOrderMarks: true);
-        return await ParseAsync(reader, logger, cancellationToken).ConfigureAwait(false);
+        return await ParseAsync(reader, logger, cancellationToken, sourceTimeZone).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Parses Kindle clippings from a TextReader.
     /// </summary>
-    public static async Task<ParseResult> ParseAsync(TextReader reader, ILogger? logger = null, CancellationToken cancellationToken = default)
+    public static async Task<ParseResult> ParseAsync(
+        TextReader reader,
+        ILogger? logger = null,
+        CancellationToken cancellationToken = default,
+        TimeZoneInfo? sourceTimeZone = null)
     {
         var entries = await SplitEntriesAsync(reader, cancellationToken).ConfigureAwait(false);
         var entryIndex = 0;
         var clippings = new List<RawClipping>();
+        sourceTimeZone ??= TimeZoneInfo.Local;
 
         foreach (var entryLines in entries)
         {
@@ -43,7 +52,7 @@ public static partial class ClippingsParser
                 continue;
             }
 
-            var clipping = TryParseEntry(entryLines, entryIndex, logger);
+            var clipping = TryParseEntry(entryLines, entryIndex, logger, sourceTimeZone);
             if (clipping is not null)
             {
                 clippings.Add(clipping);
@@ -85,7 +94,11 @@ public static partial class ClippingsParser
         return entries;
     }
 
-    private static RawClipping? TryParseEntry(List<string> lines, int entryIndex, ILogger? logger)
+    private static RawClipping? TryParseEntry(
+        List<string> lines,
+        int entryIndex,
+        ILogger? logger,
+        TimeZoneInfo sourceTimeZone)
     {
         if (lines.Count < 2)
         {
@@ -115,10 +128,7 @@ public static partial class ClippingsParser
         var isNote = type == "Note";
         var isBookmark = type == "Bookmark";
 
-        DateTimeOffset? addedOn = DateTimeOffset.TryParseExact(
-            dateStr, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
-            ? parsed
-            : null;
+        DateTimeOffset? addedOn = ParseDate(dateStr, sourceTimeZone);
 
         // Extract content: lines after title, metadata, blank line
         var contentStartIndex = lines.Count > 2 && string.IsNullOrWhiteSpace(lines[2]) ? 3 : 2;
@@ -139,6 +149,25 @@ public static partial class ClippingsParser
         }
 
         return new RawClipping(title, author, location, addedOn, text);
+    }
+
+    private static DateTimeOffset? ParseDate(string date, TimeZoneInfo sourceTimeZone)
+    {
+        if (!DateTime.TryParseExact(
+                date,
+                DateFormat,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var localDateTime))
+        {
+            return null;
+        }
+
+        localDateTime = DateTime.SpecifyKind(localDateTime, DateTimeKind.Unspecified);
+        if (sourceTimeZone.IsInvalidTime(localDateTime))
+            return null;
+
+        return new DateTimeOffset(localDateTime, sourceTimeZone.GetUtcOffset(localDateTime));
     }
 
     private static (string Title, string? Author) ExtractTitleAndAuthor(string titleLine)

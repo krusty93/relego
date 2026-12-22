@@ -34,7 +34,7 @@ public sealed class HighlightSourceResolver(IEnumerable<ISourceLocator> sources)
 
             if (probe.FoundPath is not null)
             {
-                found.Add(new ResolvedSource(source.DisplayName, probe.FoundPath));
+                found.Add(new ResolvedSource(source.DisplayName, probe.FoundPath, source.ExpectedSource));
             }
         }
 

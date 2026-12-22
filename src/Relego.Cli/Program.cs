@@ -57,12 +57,22 @@ string version = (assembly.GetCustomAttribute<AssemblyInformationalVersionAttrib
 
 builder.Services.AddHttpClient<RelegoHttpClient>((sp, client) =>
 {
-    var config = sp.GetRequiredService<IConfiguration>();
-    var serverUrl = config[ServerUrlValidator.ConfigKey]
-        ?? throw new InvalidOperationException("Missing Relego server URL configuration.");
-    client.BaseAddress = new Uri(serverUrl);
+    client.BaseAddress = GetServerUri(sp);
     client.Timeout = TimeSpan.FromSeconds(30);
 }).AddRelegoResilience();
+
+builder.Services.AddHttpClient<RelegoImportHttpClient>((sp, client) =>
+{
+    client.BaseAddress = GetServerUri(sp);
+    client.Timeout = RelegoImportHttpClientOptions.GetUploadTimeout(sp.GetRequiredService<IConfiguration>());
+}).AddRelegoResilience();
+
+static Uri GetServerUri(IServiceProvider services)
+{
+    var serverUrl = services.GetRequiredService<IConfiguration>()[ServerUrlValidator.ConfigKey]
+        ?? throw new InvalidOperationException("Missing Relego server URL configuration.");
+    return new Uri(serverUrl);
+}
 
 builder.Services.AddSingleton<ISourceLocator, KindleDetector>();
 builder.Services.AddSingleton<ISourceLocator, KoboDetector>();

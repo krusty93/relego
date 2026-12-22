@@ -55,6 +55,7 @@ public sealed class HighlightSourceResolverTests : IDisposable
         var resolved = Assert.Single(resolution.Sources);
         Assert.Equal(name, resolved.DisplayName);
         Assert.Equal(clippings, resolved.ResolvedPath);
+        Assert.Null(resolved.ExpectedSource);
         Assert.Equal([clippings], resolution.ProbedLocations);
     }
 
@@ -72,6 +73,7 @@ public sealed class HighlightSourceResolverTests : IDisposable
         Assert.True(resolution.Found);
         var resolved = Assert.Single(resolution.Sources);
         Assert.Equal("Kindle", resolved.DisplayName);
+        Assert.Equal("kindle", resolved.ExpectedSource);
         Assert.Equal(clippings, resolved.ResolvedPath);
     }
 
@@ -108,6 +110,7 @@ public sealed class HighlightSourceResolverTests : IDisposable
         Assert.True(resolution.Found);
         var resolved = Assert.Single(resolution.Sources);
         Assert.Equal("Kobo", resolved.DisplayName);
+        Assert.Equal("kobo", resolved.ExpectedSource);
         Assert.Equal(kobo, resolved.ResolvedPath);
     }
 

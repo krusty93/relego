@@ -13,6 +13,9 @@ public sealed class KoboDetector : ISourceLocator
     public string DisplayName => "Kobo";
 
     /// <inheritdoc />
+    public string ExpectedSource => "kobo";
+
+    /// <inheritdoc />
     public SourceProbe Locate(string? directory)
     {
         const string fileName = "KoboReader.sqlite";

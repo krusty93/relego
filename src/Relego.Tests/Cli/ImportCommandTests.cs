@@ -124,7 +124,7 @@ public sealed class ImportCommandTests : IDisposable
         {
             var httpClient = _mockHttp.ToHttpClient();
             httpClient.BaseAddress = new Uri("http://localhost:5000");
-            return new RelegoHttpClient(httpClient);
+            return new RelegoImportHttpClient(httpClient);
         });
         services.AddSingleton<ISourceLocator, KindleDetector>();
         services.AddSingleton<ISourceLocator, KoboDetector>();

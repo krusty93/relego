@@ -32,7 +32,8 @@ public sealed class KoboReaderSource : IHighlightSource
     public async Task<ParseResult> ReadAsync(
         string path,
         ILogger? logger = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        TimeZoneInfo? sourceTimeZone = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
@@ -66,6 +67,21 @@ public sealed class KoboReaderSource : IHighlightSource
         }
         catch (SqliteException ex)
         {
+            if (ex.SqliteErrorCode is 1 or 11 or 26)
+            {
+                logger?.LogWarning(
+                    ex,
+                    "Could not read the uploaded Kobo database (SQLite error {SqliteErrorCode}).",
+                    ex.SqliteErrorCode);
+            }
+            else
+            {
+                logger?.LogError(
+                    ex,
+                    "Failed to read the uploaded Kobo database (SQLite error {SqliteErrorCode}).",
+                    ex.SqliteErrorCode);
+            }
+
             throw new InvalidDataException("Upload a complete, readable copy of KoboReader.sqlite.", ex);
         }
         finally
@@ -148,8 +164,8 @@ public sealed class KoboReaderSource : IHighlightSource
                 continue;
             }
 
-            var hasText = !string.IsNullOrEmpty(row.Text);
-            var hasAnnotation = !string.IsNullOrEmpty(row.Annotation);
+            var hasText = !string.IsNullOrWhiteSpace(row.Text);
+            var hasAnnotation = !string.IsNullOrWhiteSpace(row.Annotation);
             if (!hasText && !hasAnnotation)
             {
                 skipped++;

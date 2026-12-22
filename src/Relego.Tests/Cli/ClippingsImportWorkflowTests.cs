@@ -19,7 +19,7 @@ public sealed class ClippingsImportWorkflowTests : IDisposable
         _client = _handler.ToHttpClient();
         _client.BaseAddress = new Uri("http://localhost:5000");
         _workflow = new ClippingsImportWorkflow(
-            new RelegoHttpClient(_client),
+            new RelegoImportHttpClient(_client),
             new HighlightSourceResolver([new KindleDetector(), new KoboDetector()]),
             NullLogger<ClippingsImportWorkflow>.Instance);
     }
@@ -37,10 +37,19 @@ public sealed class ClippingsImportWorkflowTests : IDisposable
         _handler.Expect(HttpMethod.Post, "/imports").Respond(async request =>
         {
             var form = Assert.IsType<MultipartFormDataContent>(request.Content);
-            var file = Assert.IsType<StreamContent>(Assert.Single(form));
+            Assert.Equal(2, form.Count());
+            var file = Assert.IsType<StreamContent>(form.Single(content =>
+                content.Headers.ContentDisposition!.Name!.Trim('"') == "file"));
             Assert.Equal("file", file.Headers.ContentDisposition!.Name!.Trim('"'));
             Assert.Equal(Path.GetFileName(path), file.Headers.ContentDisposition.FileName!.Trim('"'));
             Assert.Equal(await File.ReadAllBytesAsync(path), await file.ReadAsByteArrayAsync());
+            var timeZone = form.Single(content =>
+                content.Headers.ContentDisposition!.Name!.Trim('"') == "timeZoneId");
+            var localTimeZoneId = TimeZoneInfo.Local.Id;
+            var expectedTimeZoneId = TimeZoneInfo.TryConvertWindowsIdToIanaId(localTimeZoneId, out var ianaTimeZoneId)
+                ? ianaTimeZoneId
+                : localTimeZoneId;
+            Assert.Equal(expectedTimeZoneId, await timeZone.ReadAsStringAsync());
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent("""
@@ -57,6 +66,45 @@ public sealed class ClippingsImportWorkflowTests : IDisposable
         Assert.Equal(17, outcome.Response!.HighlightsParsed);
         Assert.Equal(4, outcome.Response.BooksParsed);
         Assert.Equal(5, outcome.Response.NewHighlights);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_DetectedKoboReportedAsKindle_IsInvalidResponse()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"relego-test-{Guid.NewGuid():N}");
+        var koboDirectory = Directory.CreateDirectory(Path.Combine(directory, ".kobo"));
+        var databasePath = Path.Combine(koboDirectory.FullName, "KoboReader.sqlite");
+        await File.WriteAllTextAsync(databasePath, "this is not a sqlite database");
+        try
+        {
+            _handler.Expect(HttpMethod.Post, "/imports")
+                .Respond("application/json", """{"source":"kindle","sourceName":"Kindle","highlightsParsed":0}""");
+
+            var outcome = await _workflow.ExecuteAsync(new ClippingsImportOptions { FilePath = directory });
+
+            Assert.Equal(ClippingsImportStatus.InvalidResponse, outcome.Status);
+            Assert.Contains("detected Kobo", outcome.Message);
+            Assert.IsType<System.Text.Json.JsonException>(outcome.Error);
+            _handler.VerifyNoOutstandingExpectation();
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ExplicitFile_UsesServerDetectedSource()
+    {
+        _handler.Expect(HttpMethod.Post, "/imports")
+            .Respond("application/json", """{"source":"kobo","sourceName":"Kobo","highlightsParsed":0}""");
+
+        var outcome = await _workflow.ExecuteAsync(
+            new ClippingsImportOptions { FilePath = TestFixtures.KindleFixturePath() });
+
+        Assert.Equal(ClippingsImportStatus.NoHighlightsFound, outcome.Status);
+        Assert.Equal("Kobo", outcome.SourceName);
+        _handler.VerifyNoOutstandingExpectation();
     }
 
     [Fact]

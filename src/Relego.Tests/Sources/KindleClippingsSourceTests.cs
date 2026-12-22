@@ -1,4 +1,5 @@
-﻿using Relego.Cli.Sources;
+﻿using System.Text;
+using Relego.Cli.Sources;
 using Relego.Server.Sources;
 using Relego.Tests.Sources.Support;
 
@@ -45,6 +46,37 @@ public sealed class KindleClippingsSourceTests : IDisposable
 
         Assert.Equal("kindle", descriptor.Id);
         Assert.Equal("Kindle", descriptor.DisplayName);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ReadAsync_UnicodeBom_ParsesClippings(bool utf32, bool bigEndian)
+    {
+        Encoding encoding = utf32
+            ? new UTF32Encoding(bigEndian, byteOrderMark: true)
+            : new UnicodeEncoding(bigEndian, byteOrderMark: true);
+        var content = """
+            Dune (Frank Herbert)
+            - Your Highlight on Location 10-12 | Added on Monday, January 10, 2022 9:15:00 AM
+
+            Fear is the mind-killer.
+            ==========
+            """;
+        var dir = NewTempDir();
+        var path = Path.Combine(dir, ClippingsFileName);
+        await File.WriteAllBytesAsync(path, [.. encoding.GetPreamble(), .. encoding.GetBytes(content)]);
+
+        var source = new KindleClippingsSource();
+        Assert.True(source.CanRead(await File.ReadAllBytesAsync(path)));
+
+        var result = await source.ReadAsync(path);
+
+        var book = Assert.Single(result.Books);
+        Assert.Equal("Dune", book.Title);
+        Assert.Equal("Fear is the mind-killer.", Assert.Single(book.Highlights).Text);
     }
 
     // ── ReadAsync ───────────────────────────────────────────────────────────────

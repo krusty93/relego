@@ -79,6 +79,7 @@ Drag your file onto the **Import** page or use the [CLI](/docs/reference/cli/).
 Both upload the entire file to your Relego server. A Kobo database can also
 contain reading progress and books without highlights, so only upload it to a
 server you trust. The limit is **64 MiB** per file.
+Kindle clipping dates use the importing device's local time zone.
 
 After your next reading session, import the file again. Relego skips highlights
 already in your library.

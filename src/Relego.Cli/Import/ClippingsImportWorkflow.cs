@@ -7,7 +7,7 @@ using Relego.Core.Contracts;
 namespace Relego.Cli.Import;
 
 public sealed class ClippingsImportWorkflow(
-    RelegoHttpClient client,
+    RelegoImportHttpClient client,
     HighlightSourceResolver resolver,
     ILogger<ClippingsImportWorkflow> logger)
 {
@@ -96,6 +96,17 @@ public sealed class ClippingsImportWorkflow(
         try
         {
             var response = await client.ImportFileAsync(path, cancellationToken).ConfigureAwait(false);
+            if (resolved.ExpectedSource is not null
+                && !string.Equals(response.Source, resolved.ExpectedSource, StringComparison.OrdinalIgnoreCase))
+            {
+                var error = new JsonException(
+                    $"Expected the server to identify the detected {resolved.DisplayName} source as '{resolved.ExpectedSource}', but it returned '{response.Source}'.");
+                return Failure(
+                    ClippingsImportStatus.InvalidResponse,
+                    error,
+                    $"Invalid import response: detected {resolved.DisplayName}, but the server identified {response.SourceName}.");
+            }
+
             return new ClippingsImportOutcome
             {
                 Status = response.HighlightsParsed == 0

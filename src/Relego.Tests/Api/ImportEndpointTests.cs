@@ -101,6 +101,66 @@ public sealed class ImportEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task PostImports_ReaderWithBlankBookTitle_ReturnsActionableValidationError()
+    {
+        var reader = new TestReader(new ParseResult(
+            [new ParsedBook("  ", null, [new ParsedHighlight("Passage", null, null)])],
+            1,
+            0));
+        using var factory = new RelegoTestApplicationFactory(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<IHighlightSource>(reader)));
+        using var client = factory.CreateClient();
+
+        using var response = await UploadAsync(client, [0, 42], "import.bin");
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Contains("without a title", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PostImports_ReaderWithBlankAnnotation_PreservesValidAnnotations()
+    {
+        var reader = new TestReader(new ParseResult(
+            [new ParsedBook("A Book", null,
+            [
+                new ParsedHighlight("  ", null, null),
+                new ParsedHighlight("Valid passage", null, null),
+            ])],
+            2,
+            0));
+        using var factory = new RelegoTestApplicationFactory(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<IHighlightSource>(reader)));
+        using var client = factory.CreateClient();
+
+        using var response = await UploadAsync(client, [0, 42], "import.bin");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<ImportResponse>();
+        Assert.NotNull(result);
+        Assert.Equal(1, result.HighlightsParsed);
+        Assert.Equal(1, result.NewHighlights);
+    }
+
+    [Fact]
+    public async Task PostImports_PassesImportingTimeZoneToReader()
+    {
+        var reader = new TestReader();
+        using var factory = new RelegoTestApplicationFactory(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<IHighlightSource>(reader)));
+        using var client = factory.CreateClient();
+        using var content = new MultipartFormDataContent();
+        using var file = new ByteArrayContent([0, 42]);
+        using var timeZone = new StringContent("UTC");
+        content.Add(file, "file", "import.bin");
+        content.Add(timeZone, "timeZoneId");
+
+        using var response = await client.PostAsync("/imports", content);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(TimeZoneInfo.Utc, reader.SourceTimeZone);
+    }
+
+    [Fact]
     public async Task PostImports_KoboDatabase_IsDetectedByContentNotFileName()
     {
         // The file name is deliberately wrong: format detection reads the SQLite header.
@@ -220,26 +280,46 @@ public sealed class ImportEndpointTests : IDisposable
     }
 
     private async Task<HttpResponseMessage> UploadAsync(byte[] bytes, string fileName)
+        => await UploadAsync(_client, bytes, fileName);
+
+    private static async Task<HttpResponseMessage> UploadAsync(HttpClient client, byte[] bytes, string fileName)
     {
         using var content = new MultipartFormDataContent();
         using var fileContent = new ByteArrayContent(bytes);
         fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         content.Add(fileContent, "file", fileName);
 
-        return await _client.PostAsync("/imports", content);
+        return await client.PostAsync("/imports", content);
     }
 
     private sealed class TestReader : IHighlightSource
     {
+        private readonly ParseResult _result;
+
+        public TestReader(ParseResult? result = null)
+        {
+            _result = result ?? new ParseResult(
+                [new ParsedBook("Test", null, [new ParsedHighlight("Passage", null, null)])],
+                1,
+                0);
+        }
+
         public SourceDescriptor Descriptor { get; } = new("test", "Test");
         public string? Path { get; private set; }
 
         public bool CanRead(ReadOnlySpan<byte> sample) => sample is [0, 42];
 
-        public Task<ParseResult> ReadAsync(string path, ILogger? logger = null, CancellationToken cancellationToken = default)
+        public TimeZoneInfo? SourceTimeZone { get; private set; }
+
+        public Task<ParseResult> ReadAsync(
+            string path,
+            ILogger? logger = null,
+            CancellationToken cancellationToken = default,
+            TimeZoneInfo? sourceTimeZone = null)
         {
             Path = path;
-            return Task.FromResult(new ParseResult([new ParsedBook("Test", null, [new ParsedHighlight("Passage", null, null)])], 1, 0));
+            SourceTimeZone = sourceTimeZone;
+            return Task.FromResult(_result);
         }
     }
 }

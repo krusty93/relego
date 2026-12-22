@@ -11,6 +11,9 @@ public sealed class KindleDetector : ISourceLocator
     public string DisplayName => "Kindle";
 
     /// <inheritdoc />
+    public string ExpectedSource => "kindle";
+
+    /// <inheritdoc />
     public SourceProbe Locate(string? directory)
     {
         const string fileName = "My Clippings.txt";
