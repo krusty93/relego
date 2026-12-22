@@ -1,4 +1,5 @@
-using Relego.Core.Sources;
+﻿using Relego.Cli.Sources;
+using Relego.Server.Sources;
 using Relego.Tests.Sources.Support;
 
 namespace Relego.Tests.Sources;
@@ -105,55 +106,6 @@ public sealed class KindleClippingsSourceTests : IDisposable
     // ── Locate ──────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Locate_ExistingClippingsFile_ReturnsThatPath()
-    {
-        var dir = NewTempDir();
-        var path = Path.Combine(dir, ClippingsFileName);
-        File.WriteAllText(path, "ignored");
-
-        var probe = new KindleClippingsSource().Locate(path);
-
-        Assert.Equal(path, probe.FoundPath);
-        Assert.Equal(new[] { path }, probe.ProbedLocations);
-    }
-
-    [Fact]
-    public void Locate_ExistingRenamedTxtFile_ReturnsThatPath()
-    {
-        var dir = NewTempDir();
-        var path = Path.Combine(dir, "kindle-export.txt");
-        File.WriteAllText(path, "ignored");
-
-        var probe = new KindleClippingsSource().Locate(path);
-
-        Assert.Equal(path, probe.FoundPath);
-        Assert.Equal(new[] { path }, probe.ProbedLocations);
-    }
-
-    [Fact]
-    public void Locate_MissingClippingsFileByName_ReturnsNullButProbesIt()
-    {
-        var path = Path.Combine(NewTempDir(), ClippingsFileName);
-
-        var probe = new KindleClippingsSource().Locate(path);
-
-        Assert.Null(probe.FoundPath);
-        Assert.Equal(new[] { path }, probe.ProbedLocations);
-    }
-
-    [Fact]
-    public void Locate_CaseInsensitiveFileName_IsMatched()
-    {
-        var dir = NewTempDir();
-        var path = Path.Combine(dir, "my clippings.TXT");
-        File.WriteAllText(path, "ignored");
-
-        var probe = new KindleClippingsSource().Locate(path);
-
-        Assert.Equal(path, probe.FoundPath);
-    }
-
-    [Fact]
     public void Locate_DirectoryWithDocumentsClippings_ResolvesDocumentsFirst()
     {
         var dir = NewTempDir();
@@ -162,7 +114,7 @@ public sealed class KindleClippingsSourceTests : IDisposable
         var clippings = Path.Combine(documents, ClippingsFileName);
         File.WriteAllText(clippings, "ignored");
 
-        var probe = new KindleClippingsSource().Locate(dir);
+        var probe = new KindleDetector().Locate(dir);
 
         Assert.Equal(clippings, probe.FoundPath);
         Assert.Equal(clippings, probe.ProbedLocations[0]);
@@ -175,7 +127,7 @@ public sealed class KindleClippingsSourceTests : IDisposable
         var clippings = Path.Combine(dir, ClippingsFileName);
         File.WriteAllText(clippings, "ignored");
 
-        var probe = new KindleClippingsSource().Locate(dir);
+        var probe = new KindleDetector().Locate(dir);
 
         Assert.Equal(clippings, probe.FoundPath);
         Assert.Contains(
@@ -189,7 +141,7 @@ public sealed class KindleClippingsSourceTests : IDisposable
     {
         var dir = NewTempDir();
 
-        var probe = new KindleClippingsSource().Locate(dir);
+        var probe = new KindleDetector().Locate(dir);
 
         Assert.Null(probe.FoundPath);
         Assert.Contains(
@@ -203,7 +155,7 @@ public sealed class KindleClippingsSourceTests : IDisposable
     {
         var path = Path.Combine(NewTempDir(), "highlights.csv");
 
-        var probe = new KindleClippingsSource().Locate(path);
+        var probe = new KindleDetector().Locate(path);
 
         Assert.Null(probe.FoundPath);
     }

@@ -1,4 +1,4 @@
-﻿namespace Relego.Core.Annotations;
+﻿namespace Relego.Server.Annotations;
 
 /// <summary>
 /// A stored annotation as the stitched-passage derivation sees it. Every field travels to the API

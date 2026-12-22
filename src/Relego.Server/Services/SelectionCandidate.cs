@@ -1,4 +1,4 @@
-﻿using Relego.Core.Annotations;
+﻿using Relego.Server.Annotations;
 
 namespace Relego.Server.Services;
 

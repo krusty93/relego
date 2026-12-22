@@ -1,7 +1,7 @@
 ﻿using System.Data;
 using Dapper;
-using Relego.Core.Annotations;
 using Relego.Core.Contracts;
+using Relego.Server.Annotations;
 
 namespace Relego.Server.Services;
 

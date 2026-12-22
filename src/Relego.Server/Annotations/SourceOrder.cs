@@ -1,4 +1,4 @@
-﻿namespace Relego.Core.Annotations;
+﻿namespace Relego.Server.Annotations;
 
 /// <summary>
 /// A source position split into the counter it uses and its leading number, which is the only

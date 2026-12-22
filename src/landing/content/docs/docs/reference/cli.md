@@ -88,7 +88,7 @@ For Kobo, mount the device root and import `.kobo/KoboReader.sqlite`.
 
 | Command | Accepted parameters | Description |
 | --- | --- | --- |
-| `relego import [path]` | Optional reader file path | Imports a detected Kindle or Kobo, or the file at `path` |
+| `relego import [path]` | Optional file or mounted device directory | Uploads the given file or all detected Kindle and Kobo exports |
 | `relego rename-book <id> <title>` | Numeric book ID; non-empty title | Renames a book so recaps use a clean title |
 | `relego status` | None | Shows server health, library totals, delivery configuration, and the next recap |
 | `relego --version` | None | Prints the CLI version |

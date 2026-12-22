@@ -1,4 +1,4 @@
-﻿namespace Relego.Core.Annotations;
+﻿namespace Relego.Server.Annotations;
 
 /// <summary>
 /// A stored annotation as the chapter derivation sees it. The builder reads only what a chapter

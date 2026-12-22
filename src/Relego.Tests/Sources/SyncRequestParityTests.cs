@@ -1,13 +1,13 @@
-using Relego.Cli.Import;
-using Relego.Core.Parsing;
-using Relego.Core.Sources;
-using Relego.Core.Contracts;
+﻿using Relego.Server.Models;
+using Relego.Server.Parsing;
+using Relego.Server.Services;
+using Relego.Server.Sources;
 
 namespace Relego.Tests.Sources;
 
 /// <summary>
 /// Proves the import mapping is source-agnostic: a Kobo <see cref="ParseResult"/>
-/// passed through the existing <see cref="ClippingsImportWorkflow.CreateSyncRequest"/>
+/// passed through <see cref="UploadImportService.ToSyncRequest"/>
 /// produces a <see cref="SyncRequest"/> whose Books/Highlights shape is identical to
 /// the Kindle path — no Kobo-specific delivery code is exercised (FR-014, FR-015, SC-006).
 /// </summary>
@@ -63,8 +63,8 @@ public sealed class SyncRequestParityTests : IDisposable
         _tempFiles.Add(db);
         var koboResult = await new KoboReaderSource().ReadAsync(db);
 
-        var kindleRequest = ClippingsImportWorkflow.CreateSyncRequest(kindleResult);
-        var koboRequest = ClippingsImportWorkflow.CreateSyncRequest(koboResult);
+        var kindleRequest = UploadImportService.ToSyncRequest(kindleResult);
+        var koboRequest = UploadImportService.ToSyncRequest(koboResult);
 
         Assert.Equal(Shape(kindleRequest), Shape(koboRequest));
 
@@ -83,7 +83,7 @@ public sealed class SyncRequestParityTests : IDisposable
         _tempFiles.Add(db);
         var koboResult = await new KoboReaderSource().ReadAsync(db);
 
-        var request = ClippingsImportWorkflow.CreateSyncRequest(koboResult);
+        var request = UploadImportService.ToSyncRequest(koboResult);
 
         var book = Assert.Single(request.Books);
         Assert.Equal("A Book", book.Title);

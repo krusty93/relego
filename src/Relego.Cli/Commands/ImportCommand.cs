@@ -8,7 +8,7 @@ using Relego.Cli.Import;
 namespace Relego.Cli.Commands;
 
 /// <summary>
-/// Parses a highlight source file and imports highlights to the server.
+/// Uploads highlight exports and reports the server's import results.
 /// </summary>
 public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<ImportCommand> logger) : ServerCommand<ImportCommand.Settings>
 {
@@ -38,8 +38,8 @@ public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<Impo
         return outcome.Status switch
         {
             ClippingsImportStatus.Cancelled => HandleCancelled(),
-            ClippingsImportStatus.FileNotFound => HandleMissingFile(outcome),
-            ClippingsImportStatus.ParseFailed => HandleParseFailure(outcome),
+            ClippingsImportStatus.FileNotFound or ClippingsImportStatus.ReadFailed or ClippingsImportStatus.UploadFailed
+                or ClippingsImportStatus.Rejected or ClippingsImportStatus.InvalidResponse => HandleFailure(outcome),
             ClippingsImportStatus.NoHighlightsFound => HandleNoHighlights(),
             ClippingsImportStatus.ServerError => HandleConnectivityFailure(outcome),
             ClippingsImportStatus.Succeeded => HandleSuccess(outcome),
@@ -55,7 +55,7 @@ public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<Impo
 
     private static string? PromptForPath()
     {
-        AnsiConsole.MarkupLine("[yellow]Kindle not found at default paths.[/]");
+        AnsiConsole.MarkupLine("[yellow]No Kindle or Kobo found at default paths.[/]");
         var path = AnsiConsole.Prompt(
             new TextPrompt<string>("[grey]Enter the source path, or press Enter to cancel:[/]")
                 .AllowEmpty());
@@ -69,21 +69,15 @@ public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<Impo
         return 1;
     }
 
-    private static int HandleMissingFile(ClippingsImportOutcome outcome)
+    private static int HandleFailure(ClippingsImportOutcome outcome)
     {
-        AnsiConsole.MarkupLine($"[red]Error:[/] File not found: [yellow]{outcome.FilePath}[/]");
-        return 1;
-    }
-
-    private static int HandleParseFailure(ClippingsImportOutcome outcome)
-    {
-        AnsiConsole.MarkupLine($"[red]Error parsing clippings file:[/] {outcome.Message}");
+        AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(outcome.Message!)}");
         return 1;
     }
 
     private static int HandleNoHighlights()
     {
-        AnsiConsole.MarkupLine("[yellow]No highlights found in the clippings file.[/]");
+        AnsiConsole.MarkupLine("[yellow]No highlights found in the source file.[/]");
         return 0;
     }
 
@@ -100,22 +94,17 @@ public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<Impo
 
     private static void DisplaySummary(ClippingsImportOutcome outcome)
     {
-        var parseResult = outcome.ParseResult!;
+        static string Count(int count, string noun) => $"[bold]{count}[/] {noun}{(count == 1 ? "" : "s")}";
+
         var response = outcome.Response!;
-        var totalHighlights = parseResult.Books.Sum(book => book.Highlights.Count);
-
-        var rows = new List<IRenderable>();
-        if (outcome.Source is not null)
-        {
-            rows.Add(new Markup($"[green]✓[/] Detected [bold]{Markup.Escape(outcome.Source.DisplayName)}[/] source"));
-        }
-
-        rows.Add(new Markup($"[green]✓[/] Parsed [bold]{totalHighlights}[/] highlights from [bold]{parseResult.Books.Count}[/] books"));
-        rows.Add(new Markup($"[green]✓[/] [bold]{response.NewHighlights}[/] new highlights imported ([grey]{response.DuplicateHighlights} duplicates skipped[/])"));
-        rows.Add(new Markup($"[green]✓[/] [bold]{response.NewBooks}[/] new books, [bold]{response.NewAuthors}[/] new authors"));
+        var rows = new Rows(
+            new Markup($"[green]✓[/] Detected [bold]{Markup.Escape(response.SourceName)}[/] source"),
+            new Markup($"[green]✓[/] Parsed {Count(response.HighlightsParsed, "highlight")} from {Count(response.BooksParsed, "book")}"),
+            new Markup($"[green]✓[/] {Count(response.NewHighlights, "new highlight")} imported ([grey]{Count(response.DuplicateHighlights, "duplicate")} skipped[/])"),
+            new Markup($"[green]✓[/] {Count(response.NewBooks, "new book")}, {Count(response.NewAuthors, "new author")}"));
 
         AnsiConsole.WriteLine();
-        AnsiConsole.Write(new Panel(new Rows(rows))
+        AnsiConsole.Write(new Panel(rows)
             .Header("[green]Import Complete[/]")
             .Border(BoxBorder.Rounded));
     }
@@ -125,13 +114,13 @@ public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<Impo
         var rows = new List<IRenderable>();
         foreach (var source in outcome.SourceOutcomes)
         {
-            var name = Markup.Escape(source.Source?.DisplayName ?? "Source");
+            var name = Markup.Escape(source.SourceName ?? "Source");
             switch (source.Status)
             {
                 case ClippingsImportStatus.Succeeded:
                     rows.Add(new Markup(
-                        $"[green]✓[/] [bold]{name}[/]: {source.TotalHighlightsParsed} parsed, " +
-                        $"[bold]{source.Response!.NewHighlights}[/] new ([grey]{source.Response.DuplicateHighlights} duplicates skipped[/])"));
+                        $"[green]✓[/] [bold]{name}[/]: {source.Response!.HighlightsParsed} parsed, " +
+                        $"[bold]{source.Response.NewHighlights}[/] new ([grey]{source.Response.DuplicateHighlights} duplicates skipped[/])"));
                     break;
 
                 case ClippingsImportStatus.NoHighlightsFound:
@@ -146,10 +135,13 @@ public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<Impo
 
         AnsiConsole.WriteLine();
         AnsiConsole.Write(new Panel(new Rows(rows))
-            .Header("[green]Import Complete[/]")
+            .Header(outcome.SourceOutcomes.All(s => s.IsSuccessful) ? "[green]Import Complete[/]" : "Import results")
             .Border(BoxBorder.Rounded));
 
-        // Per-source failure isolation: succeed if at least one source imported.
-        return outcome.SourceOutcomes.Any(s => s.IsSuccessful) ? 0 : 1;
+        // Empty sources are successful only when no source failed; an actual import also
+        // makes the run successful even if another source failed.
+        var allSucceeded = outcome.SourceOutcomes.All(source => source.IsSuccessful);
+        var importedAny = outcome.SourceOutcomes.Any(source => source.Status == ClippingsImportStatus.Succeeded);
+        return allSucceeded || importedAny ? 0 : 1;
     }
 }

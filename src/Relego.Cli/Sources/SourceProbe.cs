@@ -1,4 +1,4 @@
-namespace Relego.Core.Sources;
+﻿namespace Relego.Cli.Sources;
 
 /// <summary>
 /// The outcome of a single source's detection attempt. Each source owns its own

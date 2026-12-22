@@ -1,6 +1,6 @@
-﻿using Relego.Core.Annotations;
+﻿using Relego.Server.Annotations;
 
-namespace Relego.Core.Parsing;
+namespace Relego.Server.Parsing;
 
 /// <summary>
 /// Splits the reading markers a reader writes at the start of a note (<c>.h1</c>, <c>.c2</c>,

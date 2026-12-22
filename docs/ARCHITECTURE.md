@@ -48,48 +48,22 @@ flowchart LR
 - Optional Docker image for no-install usage: `ghcr.io/krusty93/relego.cli`
 - Reads the server URL from client configuration (`Server:Url`) with runtime override via `SERVER_URL` (no authentication — local network trusted)
 - Responsibilities:
-  - Parse and sync highlights from registered highlight sources to the server (Kindle and Kobo today)
+  - Locate Kindle and Kobo exports and stream each file to the server
   - Manage user settings via CLI commands (schedule, count, weights, exclusions)
   - Browse highlights by book, chapter and tag (`relego highlights list`, `relego highlights chapters`) over the same read endpoints the web UI uses
   - Display server status
 
-#### Highlight source registry (`Relego.Core/Sources/`)
+#### Device discovery (`Relego.Cli/Sources/`)
 
-The CLI imports through an open source registry rather than a closed source-type enum. Each source implements `IHighlightSource`, owns a stable `SourceDescriptor` (`Id`, `DisplayName`), implements its own `Locate(string? userPath)` detection rules, and returns the existing `ParseResult` from `ReadAsync`. The `HighlightSourceResolver` receives `IEnumerable<IHighlightSource>` from DI, calls each source's `Locate`, and returns every detected source without per-source branching.
-
-The registry, the parsers (`Relego.Core/Parsing/`) and the device detectors live in `Relego.Core` so both front-end paths can use them: the CLI detects a mounted device and reads it locally, while the server parses the same formats from an uploaded file (`POST /imports`). Registering a new source therefore adds it to both surfaces at once.
-
-Current sources:
-
-- `KindleClippingsSource`: reads Kindle `.txt` clippings exports. Explicit file paths are accepted by `.txt` extension; auto-detection uses the existing Kindle detector to probe for `My Clippings.txt` on mounted devices.
-- `KoboReaderSource`: detects and reads `.kobo/KoboReader.sqlite`. It copies the SQLite database to a temp file, validates the SQLite header, opens the copy read-only, and deletes the copy afterward so the mounted device database is never modified.
-
-Adding a future integration is intentionally small: implement `IHighlightSource` and register one `AddSingleton<IHighlightSource, NewSource>()` line in `Program.cs`. Do not add a central enum, and do not edit the resolver, import workflow, or command surface for source-specific branching. `SourceDescriptor` is a reporting/logging label only.
-
-When more than one source is detected, the import workflow imports all of them in one run. Each source is read and synced independently; a failure in one source is reported in the per-source summary and does not stop the remaining detected sources from importing. This behavior follows ADR-008 sections 3 and 5.
-
-Kobo support is import-only. Kobo has no Send-to-Kindle-style email address, so no new server, schema, sync API, scheduler, recap composition, or device-delivery channel was added. Kobo users receive recaps through the existing regular inbox email channel (`delivery_email`, ADR-007 / feature 009).
-
-All sources are responsible for transforming raw source data into structured data before syncing to the server.
-
-- **Entry point**: `ClippingsParser.ParseAsync(string filePath, ILogger? logger = null)` — file-path overload; `ClippingsParser.ParseAsync(TextReader, ILogger? logger = null)` — streaming overload for testability
-- **Output types**:
-  - `ParseResult` — top-level result: list of `ParsedBook`, total entries processed, duplicates removed
-  - `ParsedBook` — `(Title, Author?, IReadOnlyList<ParsedHighlight> Highlights)`
-  - `ParsedHighlight` — `(Text, Location?, AddedOn?, Note?, Position?)`; `Text` is empty for a note-only annotation and `Note` carries the reader's note **with its markers intact**
-- **Design decisions**:
-  - Streaming for Kindle text: reads lines one-by-one via `ReadLineAsync()`; no full file in memory
-  - Skip-and-warn: malformed entries are skipped with an `ILogger.LogWarning`; never throws
-  - Deduplication: clippings group by `(Title, Author)` and source position; identical passages and notes inside a group collapse, first occurrence kept
-  - Note attachment: a note joins the passage at its position (never by note text); a note whose passage did not survive becomes a note-only annotation
-  - Notes as annotations: a source reports its note in `Note` next to the passage it belongs to; nothing is prefixed, and a note with no passage is a note-only annotation
-  - Markers stay raw: sources never interpret `.hN`, `.cN`, `.tag` or the legacy `[my note] ` prefix — the server's marker parser is the only interpreter (see [Reading annotations](#reading-annotations-markers-and-derivation))
-  - Bookmarks: entries of type "Bookmark" are silently dropped
-  - Shared aggregation: `HighlightAggregator` performs deduplication and grouping for every source so Kindle and Kobo produce identical downstream shapes
+The CLI accepts a file directly or uses registered `ISourceLocator` implementations to find exports on mounted readers. It uploads each file independently, so a failure on one device does not block the others.
 
 #### TUI subsystem
 
 > **Removed:** The TUI has been removed. Use the [web UI](http://localhost:8081) instead.
+
+### Shared contracts (`Relego.Core`)
+
+The CLI and server share only REST request and response types through `Relego.Core`. Core has no package dependencies and is versioned independently ([ADR-011](adr/011-core-architecture.md)).
 
 ### Server (`relego-server`)
 
@@ -97,6 +71,7 @@ All sources are responsible for transforming raw source data into structured dat
 - Published to GHCR as `ghcr.io/krusty93/relego.server`
 - Always-on, handles all automated operations
 - Responsibilities:
+  - Identify and parse files uploaded by the CLI or web UI
   - Store highlights, recap history, weights, exclusions, settings in SQLite
   - Interpret the reader's note markers once, and derive chapter trees, tags and stitched passages on read
   - Run scheduled recap generation (daily or weekly, configurable time)
@@ -105,6 +80,12 @@ All sources are responsible for transforming raw source data into structured dat
   - Serve the React web UI and REST HTTP API from one origin
   - Accept cloud sync pushes from the browser extension and record highlight provenance
   - Send one anonymous usage heartbeat per day to PostHog Cloud EU, which can be switched off (see [ADR-010](adr/010-anonymous-usage-telemetry.md))
+
+#### File imports (`Relego.Server/Sources/` and `Relego.Server/Parsing/`)
+
+The CLI and web UI use the same server-side readers. The server selects a registered `IHighlightSource` by file contents, not filename. It reads Kobo databases from a temporary, read-only copy.
+
+`HighlightAggregator` matches notes to passages by book and position and removes duplicates within each file. File imports and cloud sync both use `SyncRepository.ImportAsync` to save annotations.
 
 #### REST API layer (`Relego.Server/`)
 
@@ -120,9 +101,8 @@ The application registers a scoped `IDbConnection` backed by `Microsoft.Data.Sql
 
 Endpoint groups currently implemented:
 
-- Sync: bulk import via `POST /highlights/import`
 - Cloud sync: provider catalog, pairing, region and schedule, heartbeat, commands, jobs and batch ingest under `/sync/*` (see below)
-- Import: multipart upload via `POST /imports` — accepts `My Clippings.txt` or `KoboReader.sqlite`, sniffs the format, parses with `Relego.Core`, and returns a per-book summary of added and duplicate highlights
+- Import: `POST /imports` accepts one file up to 64 MiB and returns an import summary
 - Settings: `GET /settings`, `PATCH /settings`, `POST /settings/test-kindle-email`, `POST /settings/test-recap-email`
 - SMTP settings: `GET /settings/smtp`, `PUT /settings/smtp`, `POST /settings/smtp/test`
 
@@ -145,7 +125,7 @@ invalidates its result; clearing a delivery address requires no test. Saving rem
 
 #### Reading annotations: markers and derivation
 
-Everything a reader writes on the device — a comment on a passage, the title of a section, the word they file a passage under, the marker that joins two passages into one argument — is stored as one annotation: a passage `text`, the reader's `note` as written, and the position the source reported. Interpretation happens **once, on the server**, in `Relego.Core.Parsing.AnnotationMarkerParser`, which turns a note into `(Note, HeadingLevel, StitchLevel, Tags)`:
+An annotation combines a passage, the reader's note and its position in the book. File readers and cloud providers pass notes unmodified to the server's `AnnotationMarkerParser`, which interprets markers once at import:
 
 | In the note | Meaning |
 |---|---|
@@ -157,7 +137,7 @@ Everything a reader writes on the device — a comment on a passage, the title o
 | bare `.` | commentary carrying no passage |
 | `[my note] …` | legacy encoding: retired on upgrade, never recognised at import |
 
-Only leading whitespace-separated dot-tokens are markers; matching is case-insensitive and display preserves the reader's spelling. No endpoint, composer or client re-implements this grammar: every client sends the note raw (`POST /highlights/import`, `POST /imports`, cloud sync batches, the web portal, the CLI) and the server classifies it. The grammar is Readwise's own Kindle grammar, so a library exported from Readwise imports with the meaning the reader already gave it.
+Only leading whitespace-separated dot-tokens are markers. Matching is case-insensitive and display preserves the reader's spelling, following Readwise's Kindle conventions.
 
 Chapters and stitched passages are **derived on read and never persisted** — there is no chapter, tag or stitch table:
 
@@ -176,8 +156,7 @@ receives highlights a browser extension collected inside the user's own Amazon s
 The provider registry mirrors the highlight source registry. Each provider implements
 `ICloudSyncProvider`, owns a stable `SourceDescriptor`, declares its `CloudSyncCapabilities`,
 coverage disclosure, prerequisites, region profile, region disclosure and frequency policy, and
-normalizes a pushed payload into the shared `SyncRequest` that feeds `SyncRepository.ImportAsync`
-unchanged — so deduplication is the same code path as the CLI import. `KindleCloudProvider` is the
+normalizes incoming batches for storage. `KindleCloudProvider` is the
 only registered implementation (`AddSingleton<ICloudSyncProvider, KindleCloudProvider>()`); endpoints
 receive `IEnumerable<ICloudSyncProvider>` and route by `providerId`, so a new provider is one
 registration line and never a branch in the endpoints or the database. `Descriptor.Id` is a routing
@@ -341,7 +320,7 @@ Current uniqueness constraints used by the REST layer:
 - `highlights(user_id, book_id, text, coalesce(source_position, ''))` — a source that reports no position keeps text-only identity
 - `highlights(user_id, book_id, note)` — partial index, so two note-only annotations stay distinct
 
-> **Derived, not stored:** chapter trees, tag lists and stitched passages have no tables. They are computed per book from the stored annotations by `Relego.Core/Annotations/` and never cached (see [Reading annotations](#reading-annotations-markers-and-derivation)).
+> **Derived, not stored:** chapter trees, tag lists and stitched passages have no tables. They are computed per book from the stored annotations by `Relego.Server/Annotations/` and never cached (see [Reading annotations](#reading-annotations-markers-and-derivation)).
 
 ---
 
@@ -364,7 +343,6 @@ LIMIT @count
 
 | Method   | Path                              | Description                                 | Tag        |
 |----------|-----------------------------------|---------------------------------------------|------------|
-| `POST`   | `/highlights/import`              | Bulk import highlights from client          | Sync       |
 | `GET`    | `/sync/providers`                 | Cloud sync provider catalog with capabilities and disclosures | Sync     |
 | `GET`    | `/sync/{providerId}`              | Connection state, region, schedule, reminders, latest job | Sync     |
 | `POST`   | `/sync/{providerId}/connection`   | Create the connection and disclose coverage | Sync     |
@@ -436,6 +414,7 @@ Current repository split:
 The API returns JSON-only responses.
 
 - Validation failures use `Results.ValidationProblem(...)` and return HTTP `422`
+- Oversized file uploads return HTTP `413`
 - Missing entities use `Results.Problem(...)` and return HTTP `404`
 - Successful mutations that do not need a body return HTTP `204`
 - Successful reads return HTTP `200` with DTO payloads from `Relego.Core/Contracts/`
@@ -453,7 +432,7 @@ Transport objects in `Relego.Core/Contracts/` follow these suffixes:
 
 | Suffix      | Usage                                                                                                          |
 |-------------|------------------------------------------------------------------------------------------------------------------|
-| `*Request`  | Inbound root-level request bodies (e.g. `SyncRequest`, `UpdateSettingsRequest`)                                |
+| `*Request`  | Inbound root-level request bodies (e.g. `RenameBookRequest`, `UpdateSettingsRequest`)                           |
 | `*Response` | Outbound root-level response bodies (e.g. `StatusResponse`, `HighlightsResponse`)                              |
 | `*Dto`      | Nested data-transfer objects used as list items or sub-objects within a response (e.g. `WeightedHighlightDto`) |
 
@@ -465,24 +444,26 @@ pnpm-workspace.yaml         # Workspace package list and approved dependency bui
 pnpm-lock.yaml              # Single lockfile for every JavaScript/TypeScript project
 
 src/Relego.Core/
-├── Branding/           # Shared wordmark and palette constants
-├── Contracts/          # Shared request/response DTOs for CLI, server and web UI
-├── Parsing/            # My Clippings.txt parser and shared highlight aggregation
-└── Sources/            # Highlight source registry, source readers, resolver, device detectors
+└── Contracts/          # REST request and response DTOs only
 
 src/Relego.Cli/
-├── Commands/           # Spectre.Console CLI sub-commands (sync, status, config, …)
-├── Import/             # Device import workflow
+├── Commands/           # Spectre.Console CLI sub-commands (import, status, config, …)
+├── Import/             # Per-file uploads and outcomes
 ├── Infrastructure/     # HTTP client and resilience
+├── Sources/            # Device detectors and path resolution
 └── Program.cs          # CLI entry point
 
 src/Relego.Server/
+├── Annotations/        # Reading order, chapters and stitched passages
+├── Branding/           # EPUB palette
 ├── Data/               # Dapper repositories over SQLite
 ├── Endpoints/          # Minimal API endpoint modules
 ├── Infrastructure/     # Database bootstrap, logging and redaction
 ├── Jobs/               # Quartz jobs (recap delivery, inactivity reminder)
 ├── Models/             # Server-side domain models
+├── Parsing/            # Clippings, aggregation and annotation marker parsing
 ├── Services/           # Upload import, SMTP configuration, mail delivery, scheduling
+├── Sources/            # Content recognition and export readers
 ├── Sync/               # Cloud sync provider registry, orchestration and failure recovery
 └── Program.cs          # Composition root and DI wiring
 

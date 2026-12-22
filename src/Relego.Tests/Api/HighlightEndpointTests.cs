@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Relego.Core.Contracts;
+using Relego.Server.Models;
 
 namespace Relego.Tests.Api;
 
@@ -164,7 +165,7 @@ public sealed class HighlightEndpointTests : IDisposable
     [Fact]
     public async Task GetHighlights_BookWithoutAuthor_ReturnsNullAuthorName()
     {
-        var importResponse = await _client.PostAsJsonAsync("/highlights/import", new SyncRequest
+        await _factory.SeedLibraryAsync(new SyncRequest
         {
             Books =
             [
@@ -182,8 +183,6 @@ public sealed class HighlightEndpointTests : IDisposable
                 }
             ]
         });
-
-        importResponse.EnsureSuccessStatusCode();
 
         var highlights = await _client.GetFromJsonAsync<HighlightsResponse>("/highlights");
 
@@ -203,7 +202,7 @@ public sealed class HighlightEndpointTests : IDisposable
     [Fact]
     public async Task GetHighlights_TwoBooksWithoutAuthor_ShareSingleUnknownAuthorRow()
     {
-        var importResponse = await _client.PostAsJsonAsync("/highlights/import", new SyncRequest
+        await _factory.SeedLibraryAsync(new SyncRequest
         {
             Books =
             [
@@ -221,8 +220,6 @@ public sealed class HighlightEndpointTests : IDisposable
                 }
             ]
         });
-
-        importResponse.EnsureSuccessStatusCode();
 
         var firstBookId = await GetBookIdByTitleAsync("Book Nameless One");
         var secondBookId = await GetBookIdByTitleAsync("Book Nameless Two");
@@ -700,7 +697,7 @@ public sealed class HighlightEndpointTests : IDisposable
 
     private async Task ImportAsync(params SyncHighlightRequest[] highlights)
     {
-        var response = await _client.PostAsJsonAsync("/highlights/import", new SyncRequest
+        await _factory.SeedLibraryAsync(new SyncRequest
         {
             Books =
             [
@@ -712,13 +709,11 @@ public sealed class HighlightEndpointTests : IDisposable
                 }
             ]
         });
-
-        response.EnsureSuccessStatusCode();
     }
 
     private async Task SeedHighlightsAsync()
     {
-        var response = await _client.PostAsJsonAsync("/highlights/import", new SyncRequest
+        await _factory.SeedLibraryAsync(new SyncRequest
         {
             Books =
             [
@@ -743,13 +738,11 @@ public sealed class HighlightEndpointTests : IDisposable
                 }
             ]
         });
-
-        response.EnsureSuccessStatusCode();
     }
 
     private async Task SeedChapteredBookAsync()
     {
-        var response = await _client.PostAsJsonAsync("/highlights/import", new SyncRequest
+        await _factory.SeedLibraryAsync(new SyncRequest
         {
             Books =
             [
@@ -768,13 +761,11 @@ public sealed class HighlightEndpointTests : IDisposable
                 }
             ]
         });
-
-        response.EnsureSuccessStatusCode();
     }
 
     private async Task SeedSingleChapterBookAsync()
     {
-        var response = await _client.PostAsJsonAsync("/highlights/import", new SyncRequest
+        await _factory.SeedLibraryAsync(new SyncRequest
         {
             Books =
             [
@@ -791,8 +782,6 @@ public sealed class HighlightEndpointTests : IDisposable
                 }
             ]
         });
-
-        response.EnsureSuccessStatusCode();
     }
 
     private async Task<int> GetBookIdByTitleAsync(string title)

@@ -1,8 +1,12 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Relego.Core.Contracts;
+using Relego.Server.Parsing;
+using Relego.Server.Sources;
 using Relego.Tests.Sources.Support;
 
 namespace Relego.Tests.Api;
@@ -25,22 +29,75 @@ public sealed class ImportEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task PostParsedHighlights_IsNotAnImportRoute()
+    {
+        using var response = await _client.PostAsJsonAsync("/highlights/import", new { books = Array.Empty<object>() });
+
+        Assert.True(response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed);
+    }
+
+    [Fact]
     public async Task PostImports_KindleClippings_ParsesAndStores()
     {
         var response = await UploadAsync(
             File.ReadAllBytes(TestFixtures.KindleFixturePath()),
-            "My Clippings.txt");
+            "renamed.sqlite");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var result = await response.Content.ReadFromJsonAsync<ImportResponse>();
         Assert.NotNull(result);
         Assert.Equal("kindle", result.Source);
-        Assert.Equal("My Clippings.txt", result.FileName);
-        Assert.True(result.BooksParsed > 0);
+        Assert.Equal("renamed.sqlite", result.FileName);
+        Assert.Equal(5, result.BooksParsed);
         Assert.True(result.HighlightsParsed > 0);
         Assert.Equal(result.HighlightsParsed, result.NewHighlights);
+        Assert.Equal(0, result.DuplicateHighlights);
         Assert.Equal(result.BooksParsed, result.NewBooks);
+    }
+
+    [Theory]
+    [InlineData(" (Same Author)")]
+    [InlineData("")]
+    public async Task PostImports_NewBook_ReusesExistingAuthor(string author)
+    {
+        static byte[] Export(string title) => Encoding.UTF8.GetBytes($"""
+            {title}
+            - Your Highlight on Location 100 | Added on Thursday, January 1, 2026 12:00:00 AM
+
+            Passage
+            ==========
+            """);
+
+        using var first = await UploadAsync(Export("First" + author), "one.txt");
+        using var second = await UploadAsync(Export("Second" + author), "two.txt");
+
+        Assert.Equal(1, (await first.Content.ReadFromJsonAsync<ImportResponse>())!.NewAuthors);
+        var result = await second.Content.ReadFromJsonAsync<ImportResponse>();
+        Assert.NotNull(result);
+        Assert.Equal(0, result.NewAuthors);
+        Assert.Equal(1, result.NewBooks);
+        Assert.Equal(1, result.NewHighlights);
+    }
+
+    [Fact]
+    public async Task PostImports_RegisteredReader_HandlesItsContentAndReleasesStagedFile()
+    {
+        var reader = new TestReader();
+        using var factory = new RelegoTestApplicationFactory(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<IHighlightSource>(reader)));
+        using var client = factory.CreateClient();
+        using var content = new MultipartFormDataContent();
+        using var file = new ByteArrayContent([0, 42]);
+        content.Add(file, "file", "My Clippings.txt");
+
+        using var response = await client.PostAsync("/imports", content);
+
+        var result = await response.Content.ReadFromJsonAsync<ImportResponse>();
+        Assert.Equal("test", result!.Source);
+        Assert.Equal(1, result.NewHighlights);
+        Assert.NotNull(reader.Path);
+        Assert.False(File.Exists(reader.Path));
     }
 
     [Fact]
@@ -94,6 +151,48 @@ public sealed class ImportEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task PostImports_DamagedSqlite_ReturnsActionableFileError()
+    {
+        using var response = await UploadAsync("SQLite format 3\0broken"u8.ToArray(), "export.db");
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Contains("Kobo", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PostImports_Kestrel_Allows64MiBPlusFramingAndRejectsLargerFiles()
+    {
+        using var factory = new RelegoTestApplicationFactory();
+        factory.UseKestrel(0);
+        using var client = factory.CreateClient();
+        const long maxBytes = 64L * 1024 * 1024;
+
+        // Pad a real SQLite database rather than allocating a 64 MiB request in memory.
+        await using var upload = new FileStream(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite,
+            FileShare.Read, 4096, FileOptions.DeleteOnClose | FileOptions.Asynchronous);
+        await using var fixture = File.OpenRead(TestFixtures.KoboFixturePath());
+        await fixture.CopyToAsync(upload);
+        upload.SetLength(maxBytes);
+        upload.Position = 0;
+        using var content = new MultipartFormDataContent();
+        using var file = new StreamContent(upload);
+        content.Add(file, "file", "reader.db");
+
+        using var accepted = await client.PostAsync("/imports", content);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        Assert.Equal("kobo", (await accepted.Content.ReadFromJsonAsync<ImportResponse>())!.Source);
+
+        upload.SetLength(maxBytes + 1);
+        upload.Position = 0;
+        using var oversized = new MultipartFormDataContent();
+        using var largerFile = new StreamContent(upload);
+        oversized.Add(largerFile, "file", "reader.db");
+        using var rejected = await client.PostAsync("/imports", oversized);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, rejected.StatusCode);
+        Assert.Contains("64 MiB", await rejected.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task PostImports_TextWithNoHighlights_Returns200WithZeroCounts()
     {
         var response = await UploadAsync(
@@ -106,6 +205,9 @@ public sealed class ImportEndpointTests : IDisposable
         Assert.NotNull(result);
         Assert.Equal(0, result.BooksParsed);
         Assert.Equal(0, result.NewHighlights);
+        Assert.Equal(0, result.NewAuthors);
+        Assert.Equal(0, result.NewBooks);
+        Assert.Equal(0, result.DuplicateHighlights);
     }
 
     [Fact]
@@ -125,6 +227,20 @@ public sealed class ImportEndpointTests : IDisposable
         content.Add(fileContent, "file", fileName);
 
         return await _client.PostAsync("/imports", content);
+    }
+
+    private sealed class TestReader : IHighlightSource
+    {
+        public SourceDescriptor Descriptor { get; } = new("test", "Test");
+        public string? Path { get; private set; }
+
+        public bool CanRead(ReadOnlySpan<byte> sample) => sample is [0, 42];
+
+        public Task<ParseResult> ReadAsync(string path, ILogger? logger = null, CancellationToken cancellationToken = default)
+        {
+            Path = path;
+            return Task.FromResult(new ParseResult([new ParsedBook("Test", null, [new ParsedHighlight("Passage", null, null)])], 1, 0));
+        }
     }
 }
 

@@ -15,7 +15,7 @@ using Relego.Cli.Commands.Recap;
 using Relego.Cli.Commands.Weight;
 using Relego.Cli.Infrastructure;
 using Relego.Cli.Import;
-using Relego.Core.Sources;
+using Relego.Cli.Sources;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -64,8 +64,8 @@ builder.Services.AddHttpClient<RelegoHttpClient>((sp, client) =>
     client.Timeout = TimeSpan.FromSeconds(30);
 }).AddRelegoResilience();
 
-builder.Services.AddSingleton<IHighlightSource, KindleClippingsSource>();
-builder.Services.AddSingleton<IHighlightSource, KoboReaderSource>();
+builder.Services.AddSingleton<ISourceLocator, KindleDetector>();
+builder.Services.AddSingleton<ISourceLocator, KoboDetector>();
 builder.Services.AddSingleton<HighlightSourceResolver>();
 builder.Services.AddTransient<ClippingsImportWorkflow>();
 
@@ -81,7 +81,7 @@ app.Configure(config =>
     config.SetApplicationVersion(version);
 
     config.AddCommand<ImportCommand>("import")
-        .WithDescription("Parse and import highlights from a Kindle or Kobo source to the server.");
+        .WithDescription("Upload a Kindle highlights txt file or Kobo database to your Relego server.");
 
     config.AddCommand<StatusCommand>("status")
         .WithDescription("Display server health and aggregate state.");

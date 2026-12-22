@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Quartz;
+using Relego.Server.Data;
 using Relego.Server.Infrastructure.Database;
+using Relego.Server.Models;
 
 namespace Relego.Tests.Api;
 
@@ -28,6 +30,14 @@ public sealed class RelegoTestApplicationFactory : WebApplicationFactory<SchemaB
         pragma.ExecuteNonQuery();
         var bootstrap = new SchemaBootstrap();
         bootstrap.ApplyAsync(_connection).GetAwaiter().GetResult();
+    }
+
+    /// <summary>Seeds normalized annotations for tests of endpoints unrelated to file uploads.</summary>
+    public async Task<SyncResponse> SeedLibraryAsync(SyncRequest request)
+    {
+        using var scope = Services.CreateScope();
+        var userId = await scope.ServiceProvider.GetRequiredService<UserRepository>().EnsureUserAsync();
+        return await scope.ServiceProvider.GetRequiredService<SyncRepository>().ImportAsync(userId, request);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

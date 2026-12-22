@@ -1,8 +1,8 @@
 ﻿using System.Data;
 using Dapper;
-using Relego.Core.Annotations;
-using Relego.Core.Contracts;
-using Relego.Core.Parsing;
+using Relego.Server.Annotations;
+using Relego.Server.Models;
+using Relego.Server.Parsing;
 
 namespace Relego.Server.Data;
 

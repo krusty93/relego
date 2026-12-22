@@ -1,5 +1,6 @@
 ﻿using Relego.Core.Contracts;
-using Relego.Core.Sources;
+using Relego.Server.Models;
+using Relego.Server.Sources;
 
 namespace Relego.Server.Sync;
 
@@ -80,57 +81,6 @@ public sealed record CoverageDisclosure(string Version, IReadOnlyList<Disclosure
 /// <param name="Title">Short title shown to the user.</param>
 /// <param name="Body">Body text shown to the user.</param>
 public sealed record DisclosureItem(string Kind, string Title, string Body);
-
-/// <summary>A raw provider payload for one batch of books and highlights.</summary>
-public sealed record CloudSyncBatch
-{
-    /// <summary>Zero-based batch index, unique per job.</summary>
-    public int BatchIndex { get; init; }
-
-    /// <summary>Books in the batch.</summary>
-    public IReadOnlyList<CloudSyncBook> Books { get; init; } = [];
-}
-
-/// <summary>A book in a provider batch.</summary>
-public sealed record CloudSyncBook
-{
-    /// <summary>Provider-stable book key, or <c>null</c>.</summary>
-    public string? ExternalKey { get; init; }
-
-    /// <summary>Book title.</summary>
-    public string Title { get; init; } = string.Empty;
-
-    /// <summary>Book author, or <c>null</c>.</summary>
-    public string? Author { get; init; }
-
-    /// <summary>Whether the export-limit truncation warning was observed for this book.</summary>
-    public bool Truncated { get; init; }
-
-    /// <summary>Highlights in the book.</summary>
-    public IReadOnlyList<CloudSyncHighlight> Highlights { get; init; } = [];
-}
-
-/// <summary>A highlight in a provider batch.</summary>
-public sealed record CloudSyncHighlight
-{
-    /// <summary>Provider-stable highlight id, or <c>null</c>.</summary>
-    public string? ExternalId { get; init; }
-
-    /// <summary>Highlight text.</summary>
-    public string Text { get; init; } = string.Empty;
-
-    /// <summary>Reader note, or <c>null</c>.</summary>
-    public string? Note { get; init; }
-
-    /// <summary>Location range, or <c>null</c>.</summary>
-    public string? Location { get; init; }
-
-    /// <summary>Highlight colour, or <c>null</c>.</summary>
-    public string? Color { get; init; }
-
-    /// <summary>Original clipping timestamp, or <c>null</c>.</summary>
-    public DateTimeOffset? AddedOn { get; init; }
-}
 
 /// <summary>The outcome of validating and normalizing a provider payload.</summary>
 public sealed record ProviderNormalizationResult

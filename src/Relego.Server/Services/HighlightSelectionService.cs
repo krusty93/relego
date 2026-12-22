@@ -1,4 +1,4 @@
-﻿using Relego.Core.Annotations;
+﻿using Relego.Server.Annotations;
 using Relego.Server.Data;
 using Relego.Server.Models;
 

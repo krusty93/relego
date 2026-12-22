@@ -1,7 +1,7 @@
 ﻿using System.IO.Compression;
 using System.Reflection;
 using System.Text;
-using Relego.Core.Branding;
+using Relego.Server.Branding;
 
 namespace Relego.Server.Services;
 

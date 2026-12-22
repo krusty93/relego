@@ -1,15 +1,34 @@
-namespace Relego.Core.Sources;
+﻿namespace Relego.Cli.Sources;
 
 /// <summary>
-/// Detects the Kobo <c>KoboReader.sqlite</c> database path across macOS, Linux, and Windows.
-/// Mirrors <see cref="KindleDetector"/>, probing the same mount roots for the
-/// <c>.kobo/KoboReader.sqlite</c> file a connected Kobo device exposes.
+/// Detects the Kindle "My Clippings.txt" file path across macOS, Linux, and Windows.
 /// </summary>
-public static class KoboDetector
+public sealed class KindleDetector : ISourceLocator
 {
-    private const string DatabaseRelativePath = ".kobo/KoboReader.sqlite";
+    private const string ClippingsRelativePath = "documents/My Clippings.txt";
 
-    public static string? DetectDatabasePath()
+    /// <inheritdoc />
+    public string DisplayName => "Kindle";
+
+    /// <inheritdoc />
+    public SourceProbe Locate(string? directory)
+    {
+        const string fileName = "My Clippings.txt";
+        if (directory is null)
+        {
+            var path = DetectClippingsPath();
+            return new SourceProbe(path, [path ?? GetSuggestedClippingsPath() ?? fileName]);
+        }
+
+        var documents = Path.Combine(directory, "documents", fileName);
+        if (File.Exists(documents))
+            return new SourceProbe(documents, [documents]);
+
+        var direct = Path.Combine(directory, fileName);
+        return new SourceProbe(File.Exists(direct) ? direct : null, [documents, direct]);
+    }
+
+    public static string? DetectClippingsPath()
     {
         if (OperatingSystem.IsMacOS())
             return ProbeMacOS();
@@ -23,9 +42,9 @@ public static class KoboDetector
         return null;
     }
 
-    public static string? GetSuggestedDatabasePath()
+    public static string? GetSuggestedClippingsPath()
     {
-        var detectedPath = DetectDatabasePath();
+        var detectedPath = DetectClippingsPath();
         if (!string.IsNullOrWhiteSpace(detectedPath))
         {
             return detectedPath;
@@ -33,7 +52,7 @@ public static class KoboDetector
 
         if (OperatingSystem.IsMacOS())
         {
-            return Path.Combine("/Volumes/KOBOeReader", DatabaseRelativePath);
+            return Path.Combine("/Volumes/Kindle", ClippingsRelativePath);
         }
 
         if (OperatingSystem.IsLinux())
@@ -51,13 +70,13 @@ public static class KoboDetector
 
     private static string? ProbeMacOS()
     {
-        var path = Path.Combine("/Volumes/KOBOeReader", DatabaseRelativePath);
+        var path = Path.Combine("/Volumes/Kindle", ClippingsRelativePath);
         return File.Exists(path) ? path : null;
     }
 
     private static string? ProbeLinux()
     {
-        // Try /media/<user>/KOBOeReader and /run/media/<user>/KOBOeReader
+        // Try /media/<user>/Kindle and /run/media/<user>/Kindle
         foreach (var baseDir in new[] { "/media", "/run/media" })
         {
             if (!Directory.Exists(baseDir))
@@ -67,7 +86,7 @@ public static class KoboDetector
             {
                 foreach (var userDir in Directory.EnumerateDirectories(baseDir))
                 {
-                    var path = Path.Combine(userDir, "KOBOeReader", DatabaseRelativePath);
+                    var path = Path.Combine(userDir, "Kindle", ClippingsRelativePath);
                     if (File.Exists(path))
                         return path;
                 }
@@ -86,7 +105,7 @@ public static class KoboDetector
         // Check drives D through G
         foreach (var drive in new[] { 'D', 'E', 'F', 'G' })
         {
-            var path = Path.Combine($"{drive}:\\", DatabaseRelativePath);
+            var path = Path.Combine($"{drive}:\\", ClippingsRelativePath);
             if (File.Exists(path))
                 return path;
         }
@@ -103,11 +122,11 @@ public static class KoboDetector
             var userRoot = Path.Combine(baseDir, userName);
             if (Directory.Exists(userRoot))
             {
-                return Path.Combine(userRoot, "KOBOeReader", DatabaseRelativePath);
+                return Path.Combine(userRoot, "Kindle", ClippingsRelativePath);
             }
         }
 
-        return Path.Combine("/media", userName, "KOBOeReader", DatabaseRelativePath);
+        return Path.Combine("/media", userName, "Kindle", ClippingsRelativePath);
     }
 
     private static string GetWindowsSuggestedPath()
@@ -117,10 +136,10 @@ public static class KoboDetector
             var driveRoot = $"{drive}:\\";
             if (Directory.Exists(driveRoot))
             {
-                return Path.Combine(driveRoot, DatabaseRelativePath);
+                return Path.Combine(driveRoot, ClippingsRelativePath);
             }
         }
 
-        return Path.Combine("D:\\", DatabaseRelativePath);
+        return Path.Combine("D:\\", ClippingsRelativePath);
     }
 }

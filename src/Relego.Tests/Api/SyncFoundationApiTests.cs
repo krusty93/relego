@@ -4,9 +4,9 @@ using System.Net.Http.Json;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using Relego.Core.Contracts;
-using Relego.Core.Sources;
 using Relego.Server.Data;
 using Relego.Server.Models;
+using Relego.Server.Sources;
 using Relego.Server.Sync;
 
 namespace Relego.Tests.Api;

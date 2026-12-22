@@ -1,18 +1,16 @@
-using System.Net;
-using System.Text;
+﻿using System.Net.Http.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Relego.Cli.Import;
 using Relego.Cli.Infrastructure;
-using Relego.Core.Sources;
+using Relego.Cli.Sources;
+using Relego.Core.Contracts;
+using Relego.Tests.Api;
 using Relego.Tests.Sources.Support;
 
 namespace Relego.Tests.Sources;
 
 public sealed class MultiSourceImportTests : IDisposable
 {
-    private const string SyncResponseJson =
-        """{"newHighlights":2,"duplicateHighlights":0,"newBooks":1,"newAuthors":1}""";
-
     private const string KindleClippings = """
         Foundation (Isaac Asimov)
         - Your Highlight on Location 10-12 | Added on Monday, January 15, 2024 12:30:00 PM
@@ -68,13 +66,13 @@ public sealed class MultiSourceImportTests : IDisposable
         // because it is not a real SQLite file — isolates the failure to that source.
         var koboDir = Path.Combine(dir, ".kobo");
         Directory.CreateDirectory(koboDir);
-        File.WriteAllText(Path.Combine(koboDir, "KoboReader.sqlite"), "this is not a sqlite database");
+        File.WriteAllBytes(Path.Combine(koboDir, "KoboReader.sqlite"), [0, 1, 2]);
 
-        using var handler = new StubHandler(SyncResponseJson);
-        using var httpClient = NewHttpClient(handler);
+        using var factory = new RelegoTestApplicationFactory();
+        using var httpClient = factory.CreateClient();
 
         // Kobo registered first, so the failing source is processed before the good one.
-        var workflow = CreateWorkflow(httpClient, new KoboReaderSource(), new KindleClippingsSource());
+        var workflow = CreateWorkflow(httpClient, new KoboDetector(), new KindleDetector());
 
         var outcome = await workflow.ExecuteAsync(
             new ClippingsImportOptions { FilePath = dir },
@@ -83,13 +81,15 @@ public sealed class MultiSourceImportTests : IDisposable
         Assert.Equal(ClippingsImportStatus.Succeeded, outcome.Status);
         Assert.Equal(2, outcome.SourceOutcomes.Count);
 
-        var kobo = outcome.SourceOutcomes.Single(o => o.Source?.Id == "kobo");
-        Assert.Equal(ClippingsImportStatus.ParseFailed, kobo.Status);
-        Assert.False(string.IsNullOrWhiteSpace(kobo.Message));
+        var kobo = outcome.SourceOutcomes[0];
+        Assert.Equal("Kobo", kobo.SourceName);
+        Assert.Equal(ClippingsImportStatus.Rejected, kobo.Status);
+        Assert.Contains("KoboReader.sqlite", kobo.Message);
 
-        var kindle = outcome.SourceOutcomes.Single(o => o.Source?.Id == "kindle");
+        var kindle = outcome.SourceOutcomes[1];
+        Assert.Equal("Kindle", kindle.SourceName);
         Assert.Equal(ClippingsImportStatus.Succeeded, kindle.Status);
-        Assert.Equal(1, handler.RequestCount);
+        Assert.Equal(2, kindle.Response!.NewHighlights);
     }
 
     // ── T034 ──────────────────────────────────────────────────────────────────
@@ -104,8 +104,8 @@ public sealed class MultiSourceImportTests : IDisposable
         Directory.CreateDirectory(koboDir);
         File.Copy(TestFixtures.KoboFixturePath(), Path.Combine(koboDir, "KoboReader.sqlite"));
 
-        var kindleFirst = await ImportHighlightsAsync(dir, new KindleClippingsSource(), new KoboReaderSource());
-        var koboFirst = await ImportHighlightsAsync(dir, new KoboReaderSource(), new KindleClippingsSource());
+        var kindleFirst = await ImportHighlightsAsync(dir, new KindleDetector(), new KoboDetector());
+        var koboFirst = await ImportHighlightsAsync(dir, new KoboDetector(), new KindleDetector());
 
         Assert.Equal(kindleFirst, koboFirst);
 
@@ -116,10 +116,10 @@ public sealed class MultiSourceImportTests : IDisposable
             kindleFirst);
     }
 
-    private static async Task<IReadOnlyList<string>> ImportHighlightsAsync(string dir, params IHighlightSource[] sources)
+    private static async Task<IReadOnlyList<string>> ImportHighlightsAsync(string dir, params ISourceLocator[] sources)
     {
-        using var handler = new StubHandler(SyncResponseJson);
-        using var httpClient = NewHttpClient(handler);
+        using var factory = new RelegoTestApplicationFactory();
+        using var httpClient = factory.CreateClient();
         var workflow = CreateWorkflow(httpClient, sources);
 
         var outcome = await workflow.ExecuteAsync(
@@ -127,37 +127,19 @@ public sealed class MultiSourceImportTests : IDisposable
             CancellationToken.None);
 
         Assert.Equal(ClippingsImportStatus.Succeeded, outcome.Status);
-        Assert.NotNull(outcome.ParseResult);
+        Assert.Equal(2, outcome.SourceOutcomes.Count);
+        Assert.All(outcome.SourceOutcomes, source => Assert.Equal(ClippingsImportStatus.Succeeded, source.Status));
 
-        return outcome.ParseResult!.Books
-            .SelectMany(book => book.Highlights.Select(h => $"{book.Title}\u0000{h.Text}"))
+        var stored = await httpClient.GetFromJsonAsync<HighlightsResponse>("/highlights?pageSize=100");
+        return stored!.Items
+            .Select(h => $"{h.BookTitle}\u0000{h.Text}")
             .OrderBy(text => text, StringComparer.Ordinal)
             .ToList();
     }
 
-    private static ClippingsImportWorkflow CreateWorkflow(HttpClient httpClient, params IHighlightSource[] sources)
+    private static ClippingsImportWorkflow CreateWorkflow(HttpClient httpClient, params ISourceLocator[] sources)
         => new(
             new RelegoHttpClient(httpClient),
             new HighlightSourceResolver(sources),
             NullLogger<ClippingsImportWorkflow>.Instance);
-
-    private static HttpClient NewHttpClient(HttpMessageHandler handler)
-        => new(handler)
-        {
-            BaseAddress = new Uri("http://localhost:5000")
-        };
-
-    private sealed class StubHandler(string responseJson) : HttpMessageHandler
-    {
-        public int RequestCount { get; private set; }
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            RequestCount++;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(responseJson, Encoding.UTF8, "application/json")
-            });
-        }
-    }
 }

@@ -8,8 +8,8 @@ namespace Relego.Cli.Infrastructure;
 /// Required for trimmed/NativeAOT publish.
 /// </summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(SyncRequest))]
-[JsonSerializable(typeof(SyncResponse))]
+[JsonSerializable(typeof(ImportResponse))]
+[JsonSerializable(typeof(ImportProblem))]
 [JsonSerializable(typeof(SettingsResponse))]
 [JsonSerializable(typeof(UpdateSettingsRequest))]
 [JsonSerializable(typeof(StatusResponse))]
@@ -25,3 +25,5 @@ namespace Relego.Cli.Infrastructure;
 [JsonSerializable(typeof(RenameBookRequest))]
 [JsonSerializable(typeof(RecapTriggerResponse))]
 internal partial class RelegoJsonContext : JsonSerializerContext;
+
+internal sealed record ImportProblem(string? Title, string? Detail, Dictionary<string, string[]>? Errors);

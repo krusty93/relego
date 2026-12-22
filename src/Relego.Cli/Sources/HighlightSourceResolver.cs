@@ -1,18 +1,16 @@
-namespace Relego.Core.Sources;
+﻿namespace Relego.Cli.Sources;
 
 /// <summary>
-/// Resolves an input into the set of highlight sources to import from. Built from the
-/// <em>injected</em> collection of <see cref="IHighlightSource"/>, it calls each source's
-/// <see cref="IHighlightSource.Locate"/> and returns <em>every</em> source that resolves.
+/// Resolves an explicit file once, or finds every mounted export in registration order.
 /// </summary>
 /// <remarks>
 /// Contains no per-source <c>switch</c>/<c>if</c> and no precedence: detection is owned by
 /// each source, so a new source is picked up by the same loop once registered in DI
 /// (FR-011, SC-010). DI registration order defines processing order.
 /// </remarks>
-public sealed class HighlightSourceResolver(IEnumerable<IHighlightSource> sources)
+public sealed class HighlightSourceResolver(IEnumerable<ISourceLocator> sources)
 {
-    private readonly IReadOnlyList<IHighlightSource> _sources = [.. sources];
+    private readonly IReadOnlyList<ISourceLocator> _sources = [.. sources];
 
     /// <summary>
     /// Resolves <paramref name="userPath"/> (or, when <see langword="null"/>, probes connected
@@ -20,6 +18,12 @@ public sealed class HighlightSourceResolver(IEnumerable<IHighlightSource> source
     /// </summary>
     public SourceResolution Resolve(string? userPath)
     {
+        if (File.Exists(userPath))
+        {
+            // Only the server knows the format. A renamed export must not be uploaded twice.
+            return new SourceResolution(true, [new ResolvedSource(Path.GetFileName(userPath), userPath)], [userPath]);
+        }
+
         var found = new List<ResolvedSource>();
         var probed = new List<string>();
 
@@ -30,7 +34,7 @@ public sealed class HighlightSourceResolver(IEnumerable<IHighlightSource> source
 
             if (probe.FoundPath is not null)
             {
-                found.Add(new ResolvedSource(source, probe.FoundPath));
+                found.Add(new ResolvedSource(source.DisplayName, probe.FoundPath));
             }
         }
 

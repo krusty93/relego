@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Relego.Core.Contracts;
+using Relego.Server.Models;
 
 namespace Relego.Tests.Api;
 
@@ -125,7 +126,7 @@ public sealed class BookListEndpointTests : IDisposable
 
     private async Task SeedLibraryAsync()
     {
-        var response = await _client.PostAsJsonAsync("/highlights/import", new SyncRequest
+        await _factory.SeedLibraryAsync(new SyncRequest
         {
             Books =
             [
@@ -153,7 +154,5 @@ public sealed class BookListEndpointTests : IDisposable
                 },
             ],
         });
-
-        response.EnsureSuccessStatusCode();
     }
 }

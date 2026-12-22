@@ -14,6 +14,7 @@ using Relego.Server.Infrastructure.Logging;
 using Relego.Server.Infrastructure.Smtp;
 using Relego.Server.Jobs;
 using Relego.Server.Services;
+using Relego.Server.Sources;
 using Relego.Server.Sync;
 using Relego.Server.Telemetry;
 
@@ -81,6 +82,8 @@ builder.Services.AddScoped<BookRepository>();
 builder.Services.AddScoped<AnnotationContextService>();
 builder.Services.AddScoped<SmtpSettingsRepository>();
 builder.Services.AddScoped<SmtpConfigurationService>();
+builder.Services.AddSingleton<IHighlightSource, KoboReaderSource>();
+builder.Services.AddSingleton<IHighlightSource, KindleClippingsSource>();
 builder.Services.AddScoped<UploadImportService>();
 
 builder.Services.AddSingleton<ICloudSyncProvider, KindleCloudProvider>();
@@ -151,7 +154,6 @@ app.UseStaticFiles();
 
 app.MapRecapEndpoints();
 app.MapProbeEndpoints();
-app.MapSyncEndpoints();
 app.MapCloudSyncEndpoints();
 app.MapImportEndpoints();
 app.MapSettingsEndpoints();

@@ -118,11 +118,10 @@ relego import /Volumes/Kindle/documents/My\ Clippings.txt
 
 Expected output:
 ```
-✓ Connected to server at http://192.168.1.10:8080
-✓ Detected Kindle source at /Volumes/Kindle/documents/My Clippings.txt
-✓ Parsed 1,243 highlights from 47 books
-✓ 1,198 new highlights imported (45 duplicates skipped)
-→ Next recap: Sunday, Apr 5 at 18:00
+✓ Detected Kindle source
+✓ Parsed 1243 highlights from 47 books
+✓ 1198 new highlights imported (45 duplicates skipped)
+✓ 3 new books, 2 new authors
 ```
 
 Kobo users use the regular inbox email channel because Kobo has no Send-to-Kindle-style address:
@@ -131,8 +130,6 @@ Kobo users use the regular inbox email channel because Kobo has no Send-to-Kindl
 relego config email inbox you@example.com
 relego import /Volumes/KOBOeReader/.kobo/KoboReader.sqlite
 ```
-
-If no path is specified, `relego import` probes the default Kindle and Kobo mount locations. Passing a mounted device root is also valid; each registered source owns its own detection rules. For explicit Kindle file paths, Relego routes any existing `.txt` file to the Kindle parser; the `My Clippings.txt` filename is only required for device auto-detection.
 
 Total time to first recap: ~2 minutes.
 
@@ -143,13 +140,13 @@ Total time to first recap: ~2 minutes.
 ### Import new highlights (after connecting a reading device via USB)
 
 ```sh
-relego import          # Auto-detect Kindle and Kobo mount paths
-relego import <path>   # Explicit source file or mounted device root
+relego import          # Import from all connected readers
+relego import <path>   # Choose a file or mounted reader
 ```
 
-When both a Kindle and a Kobo are connected, Relego imports both in one run and reports each source separately. If one source fails, the other still imports.
+Relego reports results for each reader separately. If one import fails, the other still runs.
 
-Without a CLI install, open the web UI's **Import** page and drop `My Clippings.txt` or `KoboReader.sqlite` onto it. The server sniffs the format, parses it with the same `Relego.Core` code the CLI uses, and reports per book what was added and what was already there. This is the only import path that works when the device is attached to a machine that has no Relego binary — for example a phone or a locked-down work laptop.
+To import without the CLI, drop `My Clippings.txt` or `KoboReader.sqlite` onto the web UI's **Import** page. Both methods upload the entire file to your Relego server.
 
 ---
 
@@ -271,13 +268,21 @@ Errors are actionable — they tell the user exactly what to do.
     docker exec relego-server env | grep SMTP
 ```
 
-### Empty source
+### File too large
 
 ```
-⚠ No highlights found in the source file.
-  This can happen if the source is empty or in an unexpected format.
-  Expected format: Kindle clippings text export (.txt) or Kobo KoboReader.sqlite
+Error: Server rejected the upload: Use a file up to 64 MiB. For smaller files, check the reverse proxy's request size limit.
 ```
+
+You can split a large Kindle file between complete clippings. Never split a Kobo database.
+
+### No highlights
+
+```
+No highlights found in the source file.
+```
+
+Check that you chose the right file and that it contains highlights, not just bookmarks.
 
 ---
 

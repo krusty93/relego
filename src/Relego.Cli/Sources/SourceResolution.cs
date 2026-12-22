@@ -1,4 +1,4 @@
-namespace Relego.Core.Sources;
+﻿namespace Relego.Cli.Sources;
 
 /// <summary>
 /// The result of resolving an input (an explicit path or a device probe) into the

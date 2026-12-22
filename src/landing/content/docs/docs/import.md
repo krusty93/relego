@@ -75,13 +75,13 @@ list.
 
 ## 2. Get your highlights in
 
-Now it's time to import highlights into Relego. You can drag and drop files to
-the web interface. If you prefer a terminal, you can use the
-[CLI](/docs/reference/cli/).
+Drag your file onto the **Import** page or use the [CLI](/docs/reference/cli/).
+Both upload the entire file to your Relego server. A Kobo database can also
+contain reading progress and books without highlights, so only upload it to a
+server you trust. The limit is **64 MiB** per file.
 
-The page reports what it added when the upload finishes. Uploading the same file
-twice does not create duplicates, so re-uploading after a few more reading
-sessions is the normal way to keep the library current.
+After your next reading session, import the file again. Relego skips highlights
+already in your library.
 
 ### Kindle
 
@@ -130,10 +130,8 @@ prefix. That prefix is retired: an existing library is converted once on
 upgrade, and it is never needed again or recognised on a new import.
 :::
 
-Chapters and tags are worked out when you look at them, not stored, so editing or
-deleting a marker on your device and importing again is enough to change the
-structure. An annotation that loses its marker stays in your library and falls
-back to the nearest chapter, or to **Unknown chapter**.
+To update chapters or tags, edit or delete the marker on your device and import
+the file again. The annotation stays in your library even if you remove its marker.
 
 ## Browse by chapter and tag
 
@@ -151,9 +149,7 @@ relego highlights list --book 7 --chapter 12
 relego highlights list --tag prob
 ```
 
-The [CLI reference](/docs/reference/cli/#browsing-annotations) documents every
-option. Web, CLI and recap all read the note through the server, so a marker can
-never mean one thing in the browser and another in your email.
+See the [CLI reference](/docs/reference/cli/#browsing-annotations) for all filters.
 
 ## Next
 

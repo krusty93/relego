@@ -1,4 +1,4 @@
-﻿namespace Relego.Core.Annotations;
+﻿namespace Relego.Server.Annotations;
 
 /// <summary>
 /// The reading vocabulary a reader wrote at the start of a note, split from the note prose.

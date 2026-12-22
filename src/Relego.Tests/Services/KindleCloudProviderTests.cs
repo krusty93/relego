@@ -1,4 +1,5 @@
-﻿using Relego.Server.Sync;
+﻿using Relego.Core.Contracts;
+using Relego.Server.Sync;
 
 namespace Relego.Tests.Services;
 

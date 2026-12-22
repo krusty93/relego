@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using Relego.Core.Contracts;
 using Relego.Server.Data;
 using Relego.Server.Services;
@@ -7,6 +7,9 @@ namespace Relego.Server.Endpoints;
 
 public static class ImportEndpoints
 {
+    // Kestrel limits the entire request; leave room for the multipart headers and boundaries.
+    private const long MaxRequestBytes = UploadImportService.MaxUploadBytes + 64 * 1024;
+
     public static WebApplication MapImportEndpoints(this WebApplication app)
     {
         app.MapPost("/imports", async (
@@ -16,6 +19,9 @@ public static class ImportEndpoints
             [FromServices] UploadImportService importService,
             CancellationToken cancellationToken) =>
         {
+            if (request.ContentLength > MaxRequestBytes)
+                return UploadTooLarge();
+
             if (!request.HasFormContentType)
             {
                 return Results.ValidationProblem(
@@ -31,6 +37,10 @@ public static class ImportEndpoints
             {
                 var form = await request.ReadFormAsync(cancellationToken);
                 file = form.Files["file"] ?? form.Files.FirstOrDefault();
+            }
+            catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
+            {
+                return UploadTooLarge();
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException)
             {
@@ -53,14 +63,7 @@ public static class ImportEndpoints
             }
 
             if (file.Length > UploadImportService.MaxUploadBytes)
-            {
-                return Results.ValidationProblem(
-                    new Dictionary<string, string[]>
-                    {
-                        ["file"] = [$"The file is larger than {UploadImportService.MaxUploadBytes / (1024 * 1024)} MB."],
-                    },
-                    statusCode: StatusCodes.Status422UnprocessableEntity);
-            }
+                return UploadTooLarge();
 
             UploadImportResult parsed;
             try
@@ -104,17 +107,23 @@ public static class ImportEndpoints
 
             return Results.Ok(response);
         })
+        .WithMetadata(new RequestSizeLimitAttribute(MaxRequestBytes))
         .DisableAntiforgery()
         .WithTags("Import")
         .WithSummary("Import highlights from an uploaded export file.")
         .WithDescription(
-            "Accepts a Kindle 'My Clippings.txt' or a Kobo 'KoboReader.sqlite' as multipart/form-data, " +
+            $"Accepts a Kindle 'My Clippings.txt' or a Kobo 'KoboReader.sqlite' up to {UploadImportService.MaxUploadMiB} MiB as multipart/form-data, " +
             "detects the format from the file's contents, parses it server-side, and stores the result. " +
             "Highlights that already exist are reported as duplicates rather than re-imported.")
         .Accepts<IFormFile>("multipart/form-data")
         .Produces<ImportResponse>(StatusCodes.Status200OK)
+        .ProducesValidationProblem(StatusCodes.Status413PayloadTooLarge)
         .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
 
         return app;
     }
+
+    private static IResult UploadTooLarge() => Results.ValidationProblem(
+        new Dictionary<string, string[]> { ["file"] = [UploadImportService.SizeLimitMessage] },
+        statusCode: StatusCodes.Status413PayloadTooLarge);
 }
