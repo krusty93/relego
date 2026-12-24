@@ -1,5 +1,5 @@
 [tools]
 dotnet = "11.0.101"
 node = "26.15.1"
-pnpm = "12.29.0"
+pnpm = "12.30.1"
 cosign = "3.1.7"
