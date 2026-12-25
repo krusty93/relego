@@ -519,3 +519,4 @@ src/landing/                # Static marketing landing page (independent from .N
 | [ADR-008](adr/008-kobo-reader-sqlite-source.md)         | `KoboReader.sqlite` as Kobo highlight source |
 | [ADR-010](adr/010-anonymous-usage-telemetry.md)         | Anonymous, opt-out server usage telemetry    |
 | [ADR-011](adr/011-core-architecture.md)                 | Server-side parsing, contracts-only Core     |
+| [ADR-012](adr/012-kindle-clippings-locale-table.md)     | Locale table for Kindle clippings headers    |
