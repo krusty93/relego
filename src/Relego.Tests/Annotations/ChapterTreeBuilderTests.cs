@@ -211,6 +211,22 @@ public sealed class ChapterTreeBuilderTests
         Assert.False(tree.HasTableOfContents);
     }
 
+    [Fact]
+    public void Build_LocalizedPositionsSomeNamingAPage_OrderByLocationRatherThanArrival()
+    {
+        var passageInFirst = Passage(1, "Un passaggio nel primo capitolo.", "pagina 12 | posizione 150");
+        var second = Heading(2, 1, "Secondo capitolo", "pagina 20 | posizione 200");
+        var first = Heading(3, 1, "Primo capitolo", "posizione 100");
+        var passageInSecond = Passage(4, "Un passaggio nel secondo capitolo.", "posizione 250");
+
+        var tree = ChapterTreeBuilder.Build([passageInFirst, second, first, passageInSecond]);
+
+        Assert.Equal<IEnumerable<int>>([first.Id, second.Id], tree.Chapters.Select(chapter => chapter.Id));
+        Assert.Equal(first.Id, tree.Contexts[passageInFirst.Id].ChapterId);
+        Assert.Equal(second.Id, tree.Contexts[passageInSecond.Id].ChapterId);
+        Assert.Equal(0, tree.UnknownChapterAnnotationCount);
+    }
+
     private static ChapterSourceAnnotation Heading(int id, int level, string title, string position) =>
         new()
         {
