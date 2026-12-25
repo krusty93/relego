@@ -19,19 +19,30 @@ internal static class HighlightAggregator
     /// passage as <c>Location 1234-1236</c>. A source that reports no position (Kobo) is matched on
     /// the passage the clipping is anchored to instead. When a group holds several notes the most
     /// recent one wins and the superseded ones count as duplicates; a note that matches no passage
-    /// becomes its own annotation, keeping its anchored text when the source reports one.
+    /// becomes its own annotation, keeping its anchored text when the source reports one. Every
+    /// clipping gets exactly one outcome: a bookmark is ignored, a highlight or note with no text is
+    /// skipped with a diagnostic, and the rest are annotations, attached notes or duplicates.
     /// </remarks>
     /// <param name="clippings">Raw clippings produced by a source.</param>
     /// <param name="totalEntriesProcessed">
     /// The number of rows/entries considered (including skipped ones), supplied by
     /// each source since skipped rows are not present in <paramref name="clippings"/>.
     /// </param>
-    /// <returns>The books, the entries considered and the duplicates removed.</returns>
-    public static ParseResult Aggregate(IReadOnlyList<RawClipping> clippings, int totalEntriesProcessed)
+    /// <param name="entriesIgnored">Entries the source already set aside as carrying nothing to import.</param>
+    /// <param name="diagnostics">Entries the source already skipped or read with a caveat.</param>
+    /// <returns>The books and the outcome of every entry considered.</returns>
+    public static ParseResult Aggregate(
+        IReadOnlyList<RawClipping> clippings,
+        int totalEntriesProcessed,
+        int entriesIgnored = 0,
+        IReadOnlyList<EntryDiagnostic>? diagnostics = null)
     {
         ArgumentNullException.ThrowIfNull(clippings);
 
         var duplicatesRemoved = 0;
+        var notesAttached = 0;
+        var ignored = entriesIgnored;
+        var allDiagnostics = new List<EntryDiagnostic>(diagnostics ?? []);
         var bookOrder = new List<(string Title, string? Author)>();
         var bookGroups = new Dictionary<(string Title, string? Author), List<ClipGroup>>();
         var groupLookup = new Dictionary<GroupKey, ClipGroup>();
@@ -44,6 +55,19 @@ internal static class HighlightAggregator
                 groups = [];
                 bookGroups[bookKey] = groups;
                 bookOrder.Add(bookKey);
+            }
+
+            if (clip.IsBookmark)
+            {
+                ignored++;
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(clip.Text) && string.IsNullOrWhiteSpace(clip.Note))
+            {
+                var reason = clip.Note is null ? EntryDiagnosticReasons.EmptyHighlight : EntryDiagnosticReasons.EmptyNote;
+                allDiagnostics.Add(new EntryDiagnostic(clip.Entry, EntryDiagnosticOutcome.Skipped, reason));
+                continue;
             }
 
             var position = SourcePosition.Parse(clip.Location);
@@ -72,13 +96,18 @@ internal static class HighlightAggregator
             var highlights = new List<ParsedHighlight>();
 
             foreach (var group in bookGroups[bookKey])
-                group.Emit(highlights, ref duplicatesRemoved);
+                group.Emit(highlights, ref duplicatesRemoved, ref notesAttached);
 
             if (highlights.Count > 0)
                 books.Add(new ParsedBook(bookKey.Title, bookKey.Author, highlights));
         }
 
-        return new ParseResult(books, totalEntriesProcessed, duplicatesRemoved);
+        return new ParseResult(books, totalEntriesProcessed, duplicatesRemoved)
+        {
+            NotesAttached = notesAttached,
+            EntriesIgnored = ignored,
+            Diagnostics = [.. allDiagnostics.OrderBy(diagnostic => diagnostic.Entry ?? int.MaxValue)],
+        };
     }
 
     /// <summary>What makes two clippings describe the same annotation in a book.</summary>
@@ -123,9 +152,6 @@ internal static class HighlightAggregator
                 return true;
             }
 
-            if (string.IsNullOrEmpty(clip.Text))
-                return true; // a bookmark: nothing to import, nothing duplicated
-
             if (!_passageTexts.Add(clip.Text))
                 return false;
 
@@ -136,14 +162,15 @@ internal static class HighlightAggregator
         /// <summary>Turns the group into annotations, attaching the latest note to its first passage.</summary>
         /// <param name="highlights">Annotations emitted so far, appended to in reading order.</param>
         /// <param name="duplicatesRemoved">Running count of entries discarded as duplicates.</param>
-        public void Emit(List<ParsedHighlight> highlights, ref int duplicatesRemoved)
+        /// <param name="notesAttached">Running count of notes merged into a passage.</param>
+        public void Emit(List<ParsedHighlight> highlights, ref int duplicatesRemoved, ref int notesAttached)
         {
             if (_passages.Count == 0)
             {
                 // No passage survived to attach to, so the note becomes the annotation. A Kobo note
                 // carries its anchored passage as text; a Kindle note carries none.
                 foreach (var note in _notes)
-                    highlights.Add(new ParsedHighlight(note.Text, note.Location, note.AddedOn, note.Note, note.Location));
+                    highlights.Add(new ParsedHighlight(note.Text, note.Location, note.AddedOn, note.Note, note.Location, note.Entry));
 
                 return;
             }
@@ -153,14 +180,18 @@ internal static class HighlightAggregator
                 : _notes.OrderBy(note => note.AddedOn is null).ThenBy(note => note.AddedOn).Last();
 
             // The winner is the annotation; every other note in the group was superseded by it.
-            duplicatesRemoved += _notes.Count == 0 ? 0 : _notes.Count - 1;
+            if (_notes.Count > 0)
+            {
+                notesAttached++;
+                duplicatesRemoved += _notes.Count - 1;
+            }
 
             for (var index = 0; index < _passages.Count; index++)
             {
                 var passage = _passages[index];
                 var note = index == 0 ? attached?.Note : null;
 
-                highlights.Add(new ParsedHighlight(passage.Text, passage.Location, passage.AddedOn, note, passage.Location));
+                highlights.Add(new ParsedHighlight(passage.Text, passage.Location, passage.AddedOn, note, passage.Location, passage.Entry));
             }
         }
     }

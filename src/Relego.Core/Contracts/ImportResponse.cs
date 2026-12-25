@@ -20,7 +20,11 @@ public sealed record ImportResponse
     /// <summary>Number of highlights found in the uploaded file after in-file deduplication.</summary>
     public int HighlightsParsed { get; set; }
 
-    /// <summary>Number of raw entries the parser processed.</summary>
+    /// <summary>
+    /// Number of entries read from the file. Every entry has exactly one outcome, so this equals
+    /// <see cref="NewHighlights"/> + <see cref="DuplicateHighlights"/> + <see cref="NotesAttached"/> +
+    /// <see cref="DuplicatesInFile"/> + <see cref="EntriesIgnored"/> + <see cref="EntriesSkipped"/>.
+    /// </summary>
     public int EntriesProcessed { get; set; }
 
     /// <summary>Number of entries dropped as duplicates within the file itself.</summary>
@@ -37,4 +41,19 @@ public sealed record ImportResponse
 
     /// <summary>Number of new author records created.</summary>
     public int NewAuthors { get; set; }
+
+    /// <summary>Number of notes stored on the passage they annotate rather than as annotations of their own.</summary>
+    public int NotesAttached { get; set; }
+
+    /// <summary>Number of entries that carry nothing to import, such as bookmarks.</summary>
+    public int EntriesIgnored { get; set; }
+
+    /// <summary>Number of entries that could not be read and were not imported.</summary>
+    public int EntriesSkipped { get; set; }
+
+    /// <summary>Number of entries imported with a caveat, such as an unreadable date.</summary>
+    public int Warnings { get; set; }
+
+    /// <summary>Skipped entries and warnings grouped by reason; empty when every entry was read in full.</summary>
+    public List<ImportDiagnostic> Diagnostics { get; set; } = [];
 }

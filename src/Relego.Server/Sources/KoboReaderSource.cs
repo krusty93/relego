@@ -61,9 +61,12 @@ public sealed class KoboReaderSource : IHighlightSource
                     orphanedCount);
             }
 
-            var clippings = Classify(rows, logger);
+            var diagnostics = Enumerable
+                .Repeat(new EntryDiagnostic(null, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.KoboNoBook), orphanedCount)
+                .ToList();
+            var (clippings, ignored) = Classify(rows, logger, diagnostics);
 
-            return HighlightAggregator.Aggregate(clippings, totalBookmarks);
+            return HighlightAggregator.Aggregate(clippings, totalBookmarks, ignored, diagnostics);
         }
         catch (SqliteException ex)
         {
@@ -145,37 +148,34 @@ public sealed class KoboReaderSource : IHighlightSource
         return (rows, totalBookmarks, orphanedCount);
     }
 
-    private static List<RawClipping> Classify(IReadOnlyList<KoboBookmarkRow> rows, ILogger? logger)
+    /// <summary>
+    /// Turns rows into clippings. Hidden rows and dog-ears carry nothing to import and are counted
+    /// as ignored; a row with no passage or note Relego can store is reported as skipped.
+    /// </summary>
+    private static (List<RawClipping> Clippings, int Ignored) Classify(
+        IReadOnlyList<KoboBookmarkRow> rows,
+        ILogger? logger,
+        List<EntryDiagnostic> diagnostics)
     {
         var clippings = new List<RawClipping>(rows.Count);
+        var ignored = 0;
         var skipped = 0;
 
         foreach (var row in rows)
         {
-            if (IsTruthy(row.Hidden))
+            if (IsTruthy(row.Hidden) || string.Equals(row.Type, "dogear", StringComparison.OrdinalIgnoreCase))
             {
-                skipped++;
-                continue;
-            }
-
-            if (string.Equals(row.Type, "dogear", StringComparison.OrdinalIgnoreCase))
-            {
-                skipped++;
+                ignored++;
                 continue;
             }
 
             var hasText = !string.IsNullOrWhiteSpace(row.Text);
             var hasAnnotation = !string.IsNullOrWhiteSpace(row.Annotation);
-            if (!hasText && !hasAnnotation)
-            {
-                skipped++;
-                continue;
-            }
-
             var isNote = string.Equals(row.Type, "note", StringComparison.OrdinalIgnoreCase);
-            if (!hasText && !isNote)
+            if (!hasText && (!hasAnnotation || !isNote))
             {
                 skipped++;
+                diagnostics.Add(new EntryDiagnostic(null, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.KoboTextless));
                 continue;
             }
 
@@ -191,14 +191,14 @@ public sealed class KoboReaderSource : IHighlightSource
                 Note: hasAnnotation ? row.Annotation : null));
         }
 
-        if (skipped > 0)
+        if (ignored + skipped > 0)
         {
             logger?.LogInformation(
                 "Skipped {SkippedCount} Kobo bookmark(s) (hidden, dogear, or text-less).",
-                skipped);
+                ignored + skipped);
         }
 
-        return clippings;
+        return (clippings, ignored);
     }
 
     private static void EnsureTableExists(SqliteConnection connection, string table)
