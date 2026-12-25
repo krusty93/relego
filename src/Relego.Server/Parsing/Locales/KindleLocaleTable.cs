@@ -34,6 +34,9 @@ public sealed class KindleLocaleTable
                 .OrderByDescending(pattern => pattern.Prefix.Length + pattern.Suffix.Length),
         ];
         MonthNumbers = ReadMonths(Locales);
+        TypeKeywords = ReadTypeKeywords(Locales);
+        Connectors = [.. Locales.SelectMany(locale => locale.Connectors).Distinct().OrderByDescending(connector => connector.Length)];
+        AddedOnPhrases = [.. Locales.SelectMany(locale => locale.AddedOn).Distinct().OrderByDescending(phrase => phrase.Length)];
         Meridiems =
         [
             .. Locales
@@ -70,6 +73,15 @@ public sealed class KindleLocaleTable
 
     /// <summary>Every month name of every locale, matched without case, mapped to its month number.</summary>
     internal IReadOnlyDictionary<string, int> MonthNumbers { get; }
+
+    /// <summary>Every entry-type word of every locale with the type it names, longest first.</summary>
+    internal IReadOnlyList<(string Keyword, KindleEntryType Type)> TypeKeywords { get; }
+
+    /// <summary>Every word joining an entry type to its position, or a position to its type, longest first.</summary>
+    internal IReadOnlyList<string> Connectors { get; }
+
+    /// <summary>Every phrase opening the added-on part of a header, longest first.</summary>
+    internal IReadOnlyList<string> AddedOnPhrases { get; }
 
     /// <summary>Every morning and afternoon marker, longest first.</summary>
     internal IReadOnlyList<(string Marker, Meridiem Meridiem)> Meridiems { get; }
@@ -117,6 +129,28 @@ public sealed class KindleLocaleTable
         }
 
         return months;
+    }
+
+    private static List<(string Keyword, KindleEntryType Type)> ReadTypeKeywords(IEnumerable<KindleLocale> locales)
+    {
+        var types = new Dictionary<string, KindleEntryType>(StringComparer.OrdinalIgnoreCase);
+        foreach (var locale in locales)
+        {
+            var named = locale.Types.Highlight.Select(keyword => (keyword, KindleEntryType.Highlight))
+                .Concat(locale.Types.Note.Select(keyword => (keyword, KindleEntryType.Note)))
+                .Concat(locale.Types.Bookmark.Select(keyword => (keyword, KindleEntryType.Bookmark)));
+
+            foreach (var (keyword, type) in named)
+            {
+                if (!types.TryAdd(keyword, type) && types[keyword] != type)
+                {
+                    throw new InvalidOperationException(
+                        $"Entry type '{keyword}' of locale '{locale.Id}' already names a {types[keyword]}.");
+                }
+            }
+        }
+
+        return [.. types.Select(entry => (entry.Key, entry.Value)).OrderByDescending(entry => entry.Key.Length)];
     }
 
     private static PositionPattern ReadPattern(string kind, string pattern)
