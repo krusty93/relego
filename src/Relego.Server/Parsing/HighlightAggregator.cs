@@ -14,14 +14,21 @@ internal static class HighlightAggregator
     /// <c>(Title, Author)</c> preserving first-seen order, excludes empty books, and reports counts.
     /// </summary>
     /// <remarks>
-    /// A note is attached to a passage by source position — the pair of location kind and leading
-    /// number — never by note text, because Kindle writes a note as <c>Location 1234</c> and its
-    /// passage as <c>Location 1234-1236</c>. A source that reports no position (Kobo) is matched on
-    /// the passage the clipping is anchored to instead. When a group holds several notes the most
-    /// recent one wins and the superseded ones count as duplicates; a note that matches no passage
-    /// becomes its own annotation, keeping its anchored text when the source reports one. Every
-    /// clipping gets exactly one outcome: a bookmark is ignored, a highlight or note with no text is
-    /// skipped with a diagnostic, and the rest are annotations, attached notes or duplicates.
+    /// A note is attached to a passage by source position, never by note text. Kindle writes a note
+    /// at one position and its passage as a range, such as <c>Location 1234</c> and
+    /// <c>Location 1232-1234</c>, so a note attaches to a passage of the same counter whose range
+    /// contains it: the passage that ends at the note first, then one that starts at it, then the
+    /// narrowest, then the one dated closest to the note, then the first in the export. A passage
+    /// carries one note; when notes at different positions choose the same passage, the one anchored
+    /// at its end wins, then the one dated closest to it, then the first, and the others stay notes
+    /// of their own. Of several notes at one position the latest dated one wins, an undated note
+    /// never replaces a dated one, and the superseded ones count as duplicates when the winner
+    /// attaches. A source that reports no position (Kobo) is matched on the passage the clipping is
+    /// anchored to instead. A note that attaches to no passage becomes its own annotation, keeping
+    /// its anchored text when the source reports one; when the source wrote a position Relego cannot
+    /// read, the note is also reported, because it may belong to a stored passage. Every clipping
+    /// gets exactly one outcome: a bookmark is ignored, a highlight or note with no text is skipped
+    /// with a diagnostic, and the rest are annotations, attached notes or duplicates.
     /// </remarks>
     /// <param name="clippings">Raw clippings produced by a source.</param>
     /// <param name="totalEntriesProcessed">
@@ -46,6 +53,7 @@ internal static class HighlightAggregator
         var bookOrder = new List<(string Title, string? Author)>();
         var bookGroups = new Dictionary<(string Title, string? Author), List<ClipGroup>>();
         var groupLookup = new Dictionary<GroupKey, ClipGroup>();
+        var order = 0;
 
         foreach (var clip in clippings)
         {
@@ -72,6 +80,18 @@ internal static class HighlightAggregator
 
             var position = SourcePosition.Parse(clip.Location);
 
+            if (!string.IsNullOrWhiteSpace(clip.Note)
+                && !string.IsNullOrWhiteSpace(clip.Location)
+                && position.Start is null)
+            {
+                allDiagnostics.Add(new EntryDiagnostic(
+                    clip.Entry,
+                    EntryDiagnosticOutcome.Warning,
+                    EntryDiagnosticReasons.NotePositionUnreadable,
+                    clip.Title,
+                    clip.Author));
+            }
+
             // A position counter identifies the passage; a source that reports none (Kobo) is
             // identified by the passage the clipping is anchored to, so a note row still finds the
             // passage it belongs to.
@@ -81,21 +101,23 @@ internal static class HighlightAggregator
 
             if (!groupLookup.TryGetValue(groupKey, out var group))
             {
-                group = new ClipGroup();
+                group = new ClipGroup(position);
                 groupLookup[groupKey] = group;
                 groups.Add(group);
             }
 
-            if (!group.Add(clip))
+            if (!group.Add(clip, position, order++))
                 duplicatesRemoved++;
         }
 
         var books = new List<ParsedBook>(bookOrder.Count);
         foreach (var bookKey in bookOrder)
         {
-            var highlights = new List<ParsedHighlight>();
+            var groups = bookGroups[bookKey];
+            AttachNotesByContainment(groups);
 
-            foreach (var group in bookGroups[bookKey])
+            var highlights = new List<ParsedHighlight>();
+            foreach (var group in groups)
                 group.Emit(highlights, ref duplicatesRemoved, ref notesAttached);
 
             if (highlights.Count > 0)
@@ -108,6 +130,77 @@ internal static class HighlightAggregator
             EntriesIgnored = ignored,
             Diagnostics = [.. allDiagnostics.OrderBy(diagnostic => diagnostic.Entry ?? int.MaxValue)],
         };
+    }
+
+    /// <summary>
+    /// Gives each positioned note group's latest note to the passage of the same book whose range
+    /// contains the note's position, settling passages that several notes choose.
+    /// </summary>
+    /// <param name="groups">The groups of one book.</param>
+    private static void AttachNotesByContainment(List<ClipGroup> groups)
+    {
+        var passages = groups
+            .Where(group => group.Position.Start is not null)
+            .SelectMany(group => group.Passages)
+            .ToList();
+
+        if (passages.Count == 0)
+            return;
+
+        foreach (var group in groups)
+        {
+            if (group.Position.Start is not { } at || group.LatestNote is not { } note)
+                continue;
+
+            var best = passages
+                .Where(passage => Contains(passage.Position, group.Position.Kind, at))
+                .OrderBy(passage => Anchoring(passage.Position, at))
+                .ThenBy(passage => passage.Position.End - passage.Position.Start)
+                .ThenBy(passage => DateDistance(passage.Clip.AddedOn, note.AddedOn))
+                .ThenBy(passage => passage.Order)
+                .FirstOrDefault();
+
+            if (best is null)
+                continue;
+
+            if (best.NoteGroup is { } incumbent && !Outranks(group, incumbent, best))
+                continue;
+
+            best.NoteGroup = group;
+        }
+
+        foreach (var passage in passages)
+        {
+            if (passage.NoteGroup is not { } owner)
+                continue;
+
+            passage.Note = owner.LatestNote!.Note;
+            owner.NoteAttached = true;
+        }
+    }
+
+    private static bool Contains(SourcePosition passage, string? kind, int at) =>
+        string.Equals(passage.Kind, kind, StringComparison.Ordinal)
+        && passage.Start <= at
+        && at <= passage.End;
+
+    /// <summary>How closely a note's position is tied to a passage: its end, its start, or inside it.</summary>
+    private static int Anchoring(SourcePosition passage, int at) =>
+        passage.End == at ? 0 : passage.Start == at ? 1 : 2;
+
+    private static long DateDistance(DateTimeOffset? first, DateTimeOffset? second) =>
+        first is { } a && second is { } b ? Math.Abs((a - b).Ticks) : long.MaxValue;
+
+    /// <summary>Whether a note group has a stronger claim on a passage than the group holding it.</summary>
+    private static bool Outranks(ClipGroup challenger, ClipGroup incumbent, PassageSlot passage)
+    {
+        var challengerAnchoring = Anchoring(passage.Position, challenger.Position.Start!.Value);
+        var incumbentAnchoring = Anchoring(passage.Position, incumbent.Position.Start!.Value);
+        if (challengerAnchoring != incumbentAnchoring)
+            return challengerAnchoring < incumbentAnchoring;
+
+        return DateDistance(passage.Clip.AddedOn, challenger.LatestNote!.AddedOn)
+            < DateDistance(passage.Clip.AddedOn, incumbent.LatestNote!.AddedOn);
     }
 
     /// <summary>What makes two clippings describe the same annotation in a book.</summary>
@@ -126,25 +219,61 @@ internal static class HighlightAggregator
         int? PositionStart,
         string? AnchoredText);
 
-    /// <summary>The clippings that share a book and a source position.</summary>
-    private sealed class ClipGroup
+    /// <summary>A passage read from the export, and the note it ends up carrying.</summary>
+    /// <param name="Clip">The passage clipping.</param>
+    /// <param name="Position">Its parsed source position.</param>
+    /// <param name="Order">Its place among the clippings read.</param>
+    private sealed record PassageSlot(RawClipping Clip, SourcePosition Position, int Order)
     {
-        private readonly List<RawClipping> _passages = [];
+        /// <summary>The note group whose latest note this passage carries, if any.</summary>
+        public ClipGroup? NoteGroup { get; set; }
+
+        /// <summary>The note text attached to the passage, if any.</summary>
+        public string? Note { get; set; }
+    }
+
+    /// <summary>The clippings that share a book and a source position.</summary>
+    /// <param name="position">
+    /// The position the group shares; its start is <c>null</c> for a group identified by the
+    /// anchored passage.
+    /// </param>
+    private sealed class ClipGroup(SourcePosition position)
+    {
+        private readonly List<PassageSlot> _passages = [];
         private readonly List<RawClipping> _notes = [];
         private readonly HashSet<string> _passageTexts = new(StringComparer.Ordinal);
         private readonly HashSet<string> _noteTexts = new(StringComparer.Ordinal);
 
+        /// <summary>The position the group shares.</summary>
+        public SourcePosition Position { get; } = position;
+
+        /// <summary>The distinct passages in the group, in the order read.</summary>
+        public IReadOnlyList<PassageSlot> Passages => _passages;
+
+        /// <summary>
+        /// The note that speaks for the group: the latest dated one, or the last one read when none
+        /// is dated. An undated note never replaces a dated one, since it cannot be shown to be newer.
+        /// </summary>
+        public RawClipping? LatestNote => _notes.Count == 0
+            ? null
+            : _notes.OrderBy(note => note.AddedOn is not null).ThenBy(note => note.AddedOn).Last();
+
+        /// <summary>Whether <see cref="LatestNote"/> was attached to a passage by position.</summary>
+        public bool NoteAttached { get; set; }
+
         /// <summary>Adds a clipping, or reports that an identical one is already in the group.</summary>
         /// <param name="clip">Clipping to add.</param>
+        /// <param name="clipPosition">The clipping's parsed position.</param>
+        /// <param name="order">The clipping's place among the clippings read.</param>
         /// <returns><c>false</c> when the group already holds an identical passage or note.</returns>
-        public bool Add(RawClipping clip)
+        public bool Add(RawClipping clip, SourcePosition clipPosition, int order)
         {
             var note = string.IsNullOrWhiteSpace(clip.Note) ? null : clip.Note;
 
             if (note is not null)
             {
-                // A note is never a passage of its own: it belongs to the passage the group holds,
-                // and keeps its anchored text only for the case where no passage row survives.
+                // A note is never a passage of its own: it belongs to the passage it is matched to,
+                // and keeps its anchored text only for the case where it matches none.
                 if (!_noteTexts.Add(note))
                     return false;
 
@@ -155,44 +284,50 @@ internal static class HighlightAggregator
             if (!_passageTexts.Add(clip.Text))
                 return false;
 
-            _passages.Add(clip);
+            _passages.Add(new PassageSlot(clip, clipPosition, order));
             return true;
         }
 
-        /// <summary>Turns the group into annotations, attaching the latest note to its first passage.</summary>
+        /// <summary>Turns the group into annotations.</summary>
         /// <param name="highlights">Annotations emitted so far, appended to in reading order.</param>
         /// <param name="duplicatesRemoved">Running count of entries discarded as duplicates.</param>
         /// <param name="notesAttached">Running count of notes merged into a passage.</param>
         public void Emit(List<ParsedHighlight> highlights, ref int duplicatesRemoved, ref int notesAttached)
         {
-            if (_passages.Count == 0)
-            {
-                // No passage survived to attach to, so the note becomes the annotation. A Kobo note
-                // carries its anchored passage as text; a Kindle note carries none.
-                foreach (var note in _notes)
-                    highlights.Add(new ParsedHighlight(note.Text, note.Location, note.AddedOn, note.Note, note.Location, note.Entry));
+            if (Position.Start is null)
+                MatchByAnchoredText();
 
+            foreach (var passage in _passages)
+            {
+                var clip = passage.Clip;
+                highlights.Add(new ParsedHighlight(clip.Text, clip.Location, clip.AddedOn, passage.Note, clip.Location, clip.Entry));
+            }
+
+            if (_notes.Count == 0)
+                return;
+
+            if (NoteAttached)
+            {
+                // The latest note is the annotation; every other note at its position was superseded.
+                notesAttached++;
+                duplicatesRemoved += _notes.Count - 1;
                 return;
             }
 
-            var attached = _notes.Count == 0
-                ? null
-                : _notes.OrderBy(note => note.AddedOn is null).ThenBy(note => note.AddedOn).Last();
+            // No passage took the note, so the note becomes the annotation. A Kobo note carries its
+            // anchored passage as text; a Kindle note carries none.
+            foreach (var note in _notes)
+                highlights.Add(new ParsedHighlight(note.Text, note.Location, note.AddedOn, note.Note, note.Location, note.Entry));
+        }
 
-            // The winner is the annotation; every other note in the group was superseded by it.
-            if (_notes.Count > 0)
-            {
-                notesAttached++;
-                duplicatesRemoved += _notes.Count - 1;
-            }
+        /// <summary>Attaches the latest note to the group's first passage, which shares its anchored text.</summary>
+        private void MatchByAnchoredText()
+        {
+            if (_passages.Count == 0 || LatestNote is not { } note)
+                return;
 
-            for (var index = 0; index < _passages.Count; index++)
-            {
-                var passage = _passages[index];
-                var note = index == 0 ? attached?.Note : null;
-
-                highlights.Add(new ParsedHighlight(passage.Text, passage.Location, passage.AddedOn, note, passage.Location, passage.Entry));
-            }
+            _passages[0].Note = note.Note;
+            NoteAttached = true;
         }
     }
 }

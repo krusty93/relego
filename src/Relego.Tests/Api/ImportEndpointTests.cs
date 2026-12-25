@@ -381,6 +381,31 @@ public sealed class ImportEndpointTests : IDisposable
         Assert.Empty(cleared.Tags);
     }
 
+    [Fact]
+    public async Task PostImports_NotePositionUnreadableOnReimport_KeepsTheStoredNote()
+    {
+        static string Entry(string header, string body) =>
+            $"Kept (Author)\n- {header}\n\n{body}\n==========\n";
+
+        const string Highlight = "Your Highlight on page Cover | Location 100-102 | Added on Thursday, January 1, 2026 12:00:00 AM";
+        const string Note = "Your Note on page Cover | Location 102 | Added on Thursday, January 1, 2026 12:01:00 AM";
+        const string NoteWithoutLocation = "Your Note on page Cover | Added on Thursday, January 1, 2026 12:01:00 AM";
+
+        using var first = await UploadAsync(
+            Encoding.UTF8.GetBytes(Entry(Highlight, "A kept passage.") + Entry(Note, "A kept note.")),
+            "My Clippings.txt");
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        using var second = await UploadAsync(
+            Encoding.UTF8.GetBytes(Entry(Highlight, "A kept passage.") + Entry(NoteWithoutLocation, "A kept note.")),
+            "My Clippings.txt");
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+
+        var highlights = await _client.GetFromJsonAsync<HighlightsResponse>("/highlights");
+        var kept = Assert.Single(highlights!.Items, item => item.Text == "A kept passage.");
+        Assert.Equal("A kept note.", kept.Note);
+    }
+
     private static void AssertEveryEntryAccountedFor(ImportResponse result)
         => Assert.Equal(
             result.EntriesProcessed,
