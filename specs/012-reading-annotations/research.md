@@ -53,26 +53,39 @@ tags, then real note" without backtracking and is untestable in parts); parsing 
 
 ## R2. How does a reader's note reach its highlighted passage?
 
-**Decision**: `HighlightAggregator` groups raw clippings by
-`(title, author, position kind, position start)` and, for each group that contains at least one
-highlight clipping, attaches the note clipping with the greatest `AddedOn` as that highlight's note.
-Note clippings that were attached, and earlier versions of the same note, are consumed — they count as
-processed entries and the superseded ones as duplicates (FR-004). A note clipping with no matching
-highlight becomes a standalone annotation with `text = ''` and the note text (Story 1 AS-3). The
-`"[my note] "` prefix is deleted from `HighlightAggregator` (Decision R8).
+**Decision** (amended by issue #536): `HighlightAggregator` groups raw clippings by
+`(title, author, position kind, position start)`. Each group's note is its latest note clipping by
+`AddedOn`; a dated note always outranks an undated one. That note attaches to the highlight clipping of
+the same book and position kind whose range `start ≤ P ≤ end` contains the note's position `P`. When
+several passages contain it, the passage that ends at `P` wins, then the one that starts at `P`, then
+the narrowest, then the one highlighted closest in time to the note, then the earliest in the file.
+A passage takes at most one note: when two notes choose it, the better-anchored note wins, then the
+one closest in time, then the earlier one. Note clippings that were attached, and earlier versions of
+the same note, are consumed — they count as processed entries and the superseded ones as duplicates
+(FR-004). A note clipping with no matching highlight becomes a standalone annotation with `text = ''`
+and the note text (Story 1 AS-3). A Kindle note whose position cannot be read stays standalone and is
+reported with the `note-position-unreadable` warning, which also keeps the book's stored notes on
+reimport. Clippings without a position (Kobo) still group by passage text. The `"[my note] "` prefix
+is deleted from `HighlightAggregator` (Decision R8).
 
 **Rationale**: today a Kindle note becomes a *second* highlight whose `text` is `"[my note] …"`. That
 is the reason notes read as quotes and why the prefix exists at all. Attaching on position — not on
 note text — is what makes a note belong to its passage even when the reader edited it, and it is the
 one behaviour that cannot be approximated later because the raw clippings are gone after import.
 
-Positions are compared as `(kind, start)`, not as raw strings, because Kindle writes the note as
-`Location 1234` and the highlight as `Location 1234-1236`: the ranges differ, the start does not.
+Positions are compared by containment, not as raw strings or starts, because Kindle writes the note
+at the *last* location of the passage: the highlight reads `Location 180-181` and its note
+`Location 181`. Matching on the start alone attached nothing on devices that do this (issue #536).
+Ranks prefer the passage ending at the note because a note typed right after a highlight lands there,
+and the narrowest passage because a note inside a long passage usually belongs to the shorter one
+highlighted within it. Localized headers that carry both a page and a location are compared on the
+location, so passages on the same page stay apart.
 
 **Alternatives considered**: attach by note text (rejected: a note edited on the device no longer
 matches, and two passages can share a note); keep notes as separate rows and join at read time
 (rejected: the note would still occupy a delivery slot, a weight and an exclusion, which contradicts
-FR-013–FR-015); match on raw position string (rejected: ranges and singles never match).
+FR-013–FR-015); match on raw position string (rejected: ranges and singles never match); match on
+range start only (rejected: misses notes written at the end of the range, issue #536).
 
 ## R3. Chapters: derived on read, or a persisted `chapters` table?
 
