@@ -40,8 +40,9 @@ path *inside* the container. See [Import](/docs/import/).
 The import result lists the entries Relego left out by number, grouped by
 problem; everything else in the file was imported. The usual cause is a Kindle
 set to a language whose clippings Relego does not read yet, or a file edited by
-another tool. See [When some entries cannot be read](/docs/import/#when-some-entries-cannot-be-read)
-for how to find the entries and report them.
+another tool. [Kindle](/docs/import/#kindle) lists the languages Relego reads,
+and [When some entries cannot be read](/docs/import/#when-some-entries-cannot-be-read)
+explains how to find the entries and report them.
 
 ### Highlights I made in the Kindle app are missing
 
