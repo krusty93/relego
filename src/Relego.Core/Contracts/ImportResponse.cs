@@ -1,4 +1,4 @@
-namespace Relego.Core.Contracts;
+﻿namespace Relego.Core.Contracts;
 
 /// <summary>
 /// Outcome of a file upload import (<c>POST /imports</c>).
@@ -44,6 +44,12 @@ public sealed record ImportResponse
 
     /// <summary>Number of notes stored on the passage they annotate rather than as annotations of their own.</summary>
     public int NotesAttached { get; set; }
+
+    /// <summary>
+    /// Number of notes an earlier import stored on their own, because it could not tell which
+    /// passage they annotate, that this import moved onto their passage. Not an entry outcome.
+    /// </summary>
+    public int NotesReattached { get; set; }
 
     /// <summary>Number of entries that carry nothing to import, such as bookmarks.</summary>
     public int EntriesIgnored { get; set; }

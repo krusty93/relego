@@ -91,7 +91,7 @@ public sealed class ImportCommandTests : IDisposable
         _mockHttp.When(HttpMethod.Post, "http://localhost:5000/imports")
             .Respond("application/json", """
                 {"sourceName":"Kindle","highlightsParsed":2,"booksParsed":1,"entriesProcessed":30,"newHighlights":2,
-                 "notesAttached":1,"duplicatesInFile":1,"entriesIgnored":1,"entriesSkipped":25,"warnings":1,
+                 "notesAttached":1,"notesReattached":2,"duplicatesInFile":1,"entriesIgnored":1,"entriesSkipped":25,"warnings":1,
                  "diagnostics":[
                    {"outcome":"skipped","reason":"header-unreadable","message":"The header line is not in a recognized format.","count":24,
                     "entries":[5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]},
@@ -105,6 +105,7 @@ public sealed class ImportCommandTests : IDisposable
         Assert.Contains("Import Complete, with warnings", Output, StringComparison.Ordinal);
         Assert.Contains("Read 30 entries: 2 highlights from 1 book", Output, StringComparison.Ordinal);
         Assert.Contains("1 note added to the highlight it annotates", Output, StringComparison.Ordinal);
+        Assert.Contains("2 notes that an earlier import kept on their own moved to the highlights they annotate", Output, StringComparison.Ordinal);
         Assert.Contains("Ignored 1 repeated entry in the file and 1 entry with nothing to import", Output, StringComparison.Ordinal);
         Assert.Contains("25 entries could not be read and were skipped:", Output, StringComparison.Ordinal);
         Assert.Contains("The header line is not in a recognized format. (Entries 5, 6, 7", Output, StringComparison.Ordinal);

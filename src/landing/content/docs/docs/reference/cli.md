@@ -94,9 +94,10 @@ For Kobo, mount the device root and import `.kobo/KoboReader.sqlite`.
 | `relego --version` | None | Prints the CLI version |
 
 `relego import` prints what happened to every entry: new highlights, ones already in your library,
-notes added to their highlights, repeated and ignored entries, and the entries it could not read,
-grouped by problem with their entry numbers. It exits `0` when anything in the file was read, even if
-some entries were not, and `1` when no entry could be read.
+notes added to their highlights, notes from earlier imports moved to their highlights, repeated and
+ignored entries, and the entries it could not read, grouped by problem with their entry numbers. It
+exits `0` when anything in the file was read, even if some entries were not, and `1` when no entry
+could be read.
 
 Import uploads time out after 300 seconds by default. Set `RELEGO_IMPORT_UPLOAD_TIMEOUT_SECONDS` to a positive
 number of seconds to change this limit.
