@@ -1,5 +1,4 @@
-﻿using System.Text.RegularExpressions;
-using Relego.Server.Parsing.Locales;
+﻿using Relego.Server.Parsing.Locales;
 
 namespace Relego.Server.Parsing;
 
@@ -7,13 +6,8 @@ namespace Relego.Server.Parsing;
 /// Parses Kindle "My Clippings.txt" files into structured highlight data.
 /// Pure, static, no side effects beyond optional logging.
 /// </summary>
-public static partial class ClippingsParser
+public static class ClippingsParser
 {
-    private const string Separator = "==========";
-
-    [GeneratedRegex(@"^- Your (?<type>Highlight|Note|Bookmark) on (?<location>.+?) \| Added on (?<date>.+)$")]
-    private static partial Regex MetadataRegex();
-
     /// <summary>
     /// Parses a Kindle clippings file from a file path.
     /// </summary>
@@ -72,7 +66,7 @@ public static partial class ClippingsParser
         string? line;
         while ((line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) is not null)
         {
-            if (line.TrimEnd() == Separator)
+            if (KindleHeaderReader.IsSeparator(line))
             {
                 if (currentEntry.Count > 0)
                 {
@@ -112,28 +106,24 @@ public static partial class ClippingsParser
             return null;
         }
 
-        var metadataLine = lines[1].Trim();
-        var metadataMatch = MetadataRegex().Match(metadataLine);
-
-        if (!metadataMatch.Success)
+        if (!KindleHeaderReader.TryRead(lines[1], out var header, out var failureReason))
         {
+            var metadataLine = lines[1].Trim();
             logger?.LogWarning(
-                "Entry {EntryIndex}: Skipped — unrecognized metadata line: {Excerpt}",
+                "Entry {EntryIndex}: Skipped ({Reason}) — unrecognized metadata line: {Excerpt}",
                 entryIndex,
+                failureReason,
                 metadataLine.Length > 200 ? metadataLine[..200] : metadataLine);
             diagnostics.Add(new EntryDiagnostic(
-                entryIndex, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.HeaderUnreadable, title, author));
+                entryIndex, EntryDiagnosticOutcome.Skipped, failureReason, title, author));
             return null;
         }
 
-        var type = metadataMatch.Groups["type"].Value;
-        var location = metadataMatch.Groups["location"].Value;
-        var dateStr = metadataMatch.Groups["date"].Value;
+        var location = header.Position;
+        var isNote = header.Type == KindleEntryType.Note;
+        var isBookmark = header.Type == KindleEntryType.Bookmark;
 
-        var isNote = type == "Note";
-        var isBookmark = type == "Bookmark";
-
-        if (!TryParseDate(dateStr, sourceTimeZone, out var addedOn))
+        if (!TryParseDate(header.DateText, sourceTimeZone, out var addedOn))
         {
             diagnostics.Add(new EntryDiagnostic(
                 entryIndex, EntryDiagnosticOutcome.Warning, EntryDiagnosticReasons.DateUnreadable, title, author));
@@ -151,9 +141,16 @@ public static partial class ClippingsParser
         }
 
         // A Kindle note annotates a passage that arrives as a separate clipping at the same
-        // position, so the note itself carries no passage.
+        // position, so the note itself carries no passage. A note whose header names no position
+        // cannot be matched to its passage and is kept on its own.
         if (isNote)
         {
+            if (location is null && text.Length > 0)
+            {
+                diagnostics.Add(new EntryDiagnostic(
+                    entryIndex, EntryDiagnosticOutcome.Warning, EntryDiagnosticReasons.NotePositionUnreadable, title, author));
+            }
+
             return new RawClipping(title, author, location, addedOn, Text: string.Empty, Note: text, Entry: entryIndex);
         }
 
@@ -168,7 +165,7 @@ public static partial class ClippingsParser
     /// <c>false</c> when the text is not a date; a date that falls in a daylight-saving gap is read
     /// but has no instant, so it yields <c>true</c> with a <c>null</c> date.
     /// </returns>
-    private static bool TryParseDate(string date, TimeZoneInfo sourceTimeZone, out DateTimeOffset? addedOn)
+    private static bool TryParseDate(string? date, TimeZoneInfo sourceTimeZone, out DateTimeOffset? addedOn)
     {
         addedOn = null;
         if (!KindleDateReader.TryRead(date, out var localDateTime))

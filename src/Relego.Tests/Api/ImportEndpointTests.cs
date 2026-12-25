@@ -329,7 +329,7 @@ public sealed class ImportEndpointTests : IDisposable
             result.Diagnostics,
             skipped =>
             {
-                Assert.Equal(("skipped", "header-unreadable", 2), (skipped.Outcome, skipped.Reason, skipped.Count));
+                Assert.Equal(("skipped", "unknown-entry-type", 2), (skipped.Outcome, skipped.Reason, skipped.Count));
                 Assert.Equal([5, 6], skipped.Entries);
                 Assert.False(string.IsNullOrWhiteSpace(skipped.Message));
             },
@@ -346,15 +346,18 @@ public sealed class ImportEndpointTests : IDisposable
         AssertEveryEntryAccountedFor(reimport);
     }
 
-    [Fact]
-    public async Task PostImports_NoteEntryUnreadableOnReimport_KeepsTheStoredNoteOnlyInItsBook()
+    [Theory]
+    [InlineData("Xyzzy plugh 100 | frobnicate 1 2026", "header-unreadable")]
+    [InlineData("Your Clip on Location 100 | Added on Thursday, January 1, 2026 12:01:00 AM", "unknown-entry-type")]
+    public async Task PostImports_NoteEntryUnreadableOnReimport_KeepsTheStoredNoteOnlyInItsBook(
+        string unreadableNote,
+        string reason)
     {
         static string Entry(string book, string header, string body) =>
             $"{book} (Author)\n- {header}\n\n{body}\n==========\n";
 
         const string Highlight = "Your Highlight on Location 100-102 | Added on Thursday, January 1, 2026 12:00:00 AM";
         const string Note = "Your Note on Location 100 | Added on Thursday, January 1, 2026 12:01:00 AM";
-        const string UnreadableNote = "Xyzzy plugh 100 | frobnicate 1 2026";
 
         using var first = await UploadAsync(
             Encoding.UTF8.GetBytes(
@@ -365,12 +368,13 @@ public sealed class ImportEndpointTests : IDisposable
 
         using var second = await UploadAsync(
             Encoding.UTF8.GetBytes(
-                Entry("Kept", Highlight, "A kept passage.") + Entry("Kept", UnreadableNote, ".prob A kept note.")
+                Entry("Kept", Highlight, "A kept passage.") + Entry("Kept", unreadableNote, ".prob A kept note.")
                 + Entry("Cleared", Highlight, "A cleared passage.")),
             "My Clippings.txt");
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
         var reimport = await second.Content.ReadFromJsonAsync<ImportResponse>();
         Assert.Equal(1, reimport!.EntriesSkipped);
+        Assert.Equal(reason, Assert.Single(reimport.Diagnostics).Reason);
 
         var highlights = await _client.GetFromJsonAsync<HighlightsResponse>("/highlights");
         var kept = Assert.Single(highlights!.Items, item => item.BookTitle == "Kept");
