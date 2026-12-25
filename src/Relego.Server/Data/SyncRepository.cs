@@ -55,6 +55,10 @@ public sealed class SyncRepository(IDbConnection connection)
                     ?? (text.Length == 0 && !string.IsNullOrWhiteSpace(highlight.Note) ? highlight.Note.Trim() : null);
 
                 var sourcePosition = SourcePosition.Parse(position);
+
+                // An annotation arriving without a note from a book whose export held an unreadable
+                // entry may have lost its note to that entry, so the stored one is kept.
+                var keepStoredNote = book.PreserveSourceOwnedFields && string.IsNullOrWhiteSpace(highlight.Note);
                 var annotation = new
                 {
                     UserId = userId,
@@ -106,14 +110,15 @@ public sealed class SyncRepository(IDbConnection connection)
                 // Re-importing only refreshes what the source said about the annotation; the reader's
                 // weight, exclusion, delivery count and last-seen date belong to Relego and are kept.
                 // The note and the markers it carries are source-owned, so an absent value is an
-                // answer: removing a marker clears the vocabulary it produced (SC-013, FR-043).
+                // answer: removing a marker clears the vocabulary it produced (SC-013, FR-043). The
+                // exception is a book whose export held an entry that could not be read (#536).
                 await connection.ExecuteAsync(
                     """
                     UPDATE highlights
-                    SET note            = @Note,
-                        heading_level   = @HeadingLevel,
-                        stitch_level    = @StitchLevel,
-                        tags            = @Tags,
+                    SET note            = CASE WHEN @KeepStoredNote THEN note ELSE @Note END,
+                        heading_level   = CASE WHEN @KeepStoredNote THEN heading_level ELSE @HeadingLevel END,
+                        stitch_level    = CASE WHEN @KeepStoredNote THEN stitch_level ELSE @StitchLevel END,
+                        tags            = CASE WHEN @KeepStoredNote THEN tags ELSE @Tags END,
                         source_position = coalesce(@Position, source_position),
                         position_start  = coalesce(@PositionStart, position_start),
                         position_kind   = coalesce(@PositionKind, position_kind),
@@ -133,6 +138,7 @@ public sealed class SyncRepository(IDbConnection connection)
                         annotation.PositionStart,
                         annotation.PositionKind,
                         annotation.AddedOn,
+                        KeepStoredNote = keepStoredNote,
                         Id = existingId.Value
                     },
                     transaction);

@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using Relego.Server.Parsing;
 
 namespace Relego.Tests.Parsing;
@@ -685,10 +685,10 @@ public class ClippingsParserTests
         Assert.Equal(1, result.Warnings);
         Assert.Equal(
             [
-                new EntryDiagnostic(5, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.HeaderUnreadable),
-                new EntryDiagnostic(6, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.EmptyHighlight),
-                new EntryDiagnostic(7, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.MissingMetadata),
-                new EntryDiagnostic(8, EntryDiagnosticOutcome.Warning, EntryDiagnosticReasons.DateUnreadable),
+                new EntryDiagnostic(5, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.HeaderUnreadable, "Book", "Author"),
+                new EntryDiagnostic(6, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.EmptyHighlight, "Book", "Author"),
+                new EntryDiagnostic(7, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.MissingMetadata, "Title Only", "Author"),
+                new EntryDiagnostic(8, EntryDiagnosticOutcome.Warning, EntryDiagnosticReasons.DateUnreadable, "Book", "Author"),
             ],
             result.Diagnostics);
         Assert.Equal(

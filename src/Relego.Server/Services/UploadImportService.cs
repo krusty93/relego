@@ -1,4 +1,5 @@
 ﻿using Relego.Core.Contracts;
+using Relego.Server.Data;
 using Relego.Server.Models;
 using Relego.Server.Parsing;
 using Relego.Server.Sources;
@@ -93,7 +94,9 @@ public sealed class UploadImportService(IEnumerable<IHighlightSource> sources, I
                         diagnostics.Add(new EntryDiagnostic(
                             highlight.Entry,
                             EntryDiagnosticOutcome.Skipped,
-                            EntryDiagnosticReasons.EmptyAnnotation));
+                            EntryDiagnosticReasons.EmptyAnnotation,
+                            book.Title,
+                            book.Author));
                     }
 
                     return isValid;
@@ -167,9 +170,23 @@ public sealed class UploadImportService(IEnumerable<IHighlightSource> sources, I
     }
 
     /// <summary>Converts a parse result into the shared bulk-import request shape.</summary>
+    /// <remarks>
+    /// A book with an entry that may have been an unreadable note keeps its stored notes, so a
+    /// note the export holds but Relego could not read is never cleared. When such an entry cannot
+    /// be tied to a book, every book in the export keeps its notes.
+    /// </remarks>
     public static SyncRequest ToSyncRequest(ParseResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
+
+        var mayHideNote = result.Diagnostics
+            .Where(diagnostic => EntryDiagnosticReasons.MayHideNote(diagnostic.Reason))
+            .ToList();
+        var protectEveryBook = mayHideNote.Any(diagnostic => string.IsNullOrWhiteSpace(diagnostic.Title));
+        var protectedBooks = mayHideNote
+            .Where(diagnostic => !string.IsNullOrWhiteSpace(diagnostic.Title))
+            .Select(diagnostic => BookKey(diagnostic.Title!, diagnostic.Author))
+            .ToHashSet();
 
         return new SyncRequest
         {
@@ -177,6 +194,7 @@ public sealed class UploadImportService(IEnumerable<IHighlightSource> sources, I
             {
                 Title = book.Title,
                 Author = book.Author,
+                PreserveSourceOwnedFields = protectEveryBook || protectedBooks.Contains(BookKey(book.Title, book.Author)),
                 Highlights = [.. book.Highlights.Select(highlight => new SyncHighlightRequest
                 {
                     Text = highlight.Text,
@@ -187,6 +205,9 @@ public sealed class UploadImportService(IEnumerable<IHighlightSource> sources, I
             })],
         };
     }
+
+    private static (string Title, string? Author) BookKey(string title, string? author)
+        => (title, SyncRepository.ResolveAuthorName(author));
 
     private static async Task<long> WriteToTempAsync(Stream content, string tempPath, CancellationToken cancellationToken)
     {

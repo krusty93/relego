@@ -103,17 +103,17 @@ public static partial class ClippingsParser
         TimeZoneInfo sourceTimeZone,
         List<EntryDiagnostic> diagnostics)
     {
+        var (title, author) = ExtractTitleAndAuthor(lines[0].Trim());
+
         if (lines.Count < 2)
         {
             logger?.LogWarning("Entry {EntryIndex}: Skipped — fewer than 2 lines", entryIndex);
-            diagnostics.Add(new EntryDiagnostic(entryIndex, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.MissingMetadata));
+            diagnostics.Add(new EntryDiagnostic(
+                entryIndex, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.MissingMetadata, title, author));
             return null;
         }
 
-        var titleLine = lines[0].Trim();
         var metadataLine = lines[1].Trim();
-
-        var (title, author) = ExtractTitleAndAuthor(titleLine);
         var metadataMatch = MetadataRegex().Match(metadataLine);
 
         if (!metadataMatch.Success)
@@ -122,7 +122,8 @@ public static partial class ClippingsParser
                 "Entry {EntryIndex}: Skipped — unrecognized metadata line: {Excerpt}",
                 entryIndex,
                 metadataLine.Length > 200 ? metadataLine[..200] : metadataLine);
-            diagnostics.Add(new EntryDiagnostic(entryIndex, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.HeaderUnreadable));
+            diagnostics.Add(new EntryDiagnostic(
+                entryIndex, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.HeaderUnreadable, title, author));
             return null;
         }
 
@@ -135,7 +136,8 @@ public static partial class ClippingsParser
 
         if (!TryParseDate(dateStr, sourceTimeZone, out var addedOn))
         {
-            diagnostics.Add(new EntryDiagnostic(entryIndex, EntryDiagnosticOutcome.Warning, EntryDiagnosticReasons.DateUnreadable));
+            diagnostics.Add(new EntryDiagnostic(
+                entryIndex, EntryDiagnosticOutcome.Warning, EntryDiagnosticReasons.DateUnreadable, title, author));
         }
 
         // Extract content: lines after title, metadata, blank line

@@ -66,7 +66,7 @@ internal static class HighlightAggregator
             if (string.IsNullOrWhiteSpace(clip.Text) && string.IsNullOrWhiteSpace(clip.Note))
             {
                 var reason = clip.Note is null ? EntryDiagnosticReasons.EmptyHighlight : EntryDiagnosticReasons.EmptyNote;
-                allDiagnostics.Add(new EntryDiagnostic(clip.Entry, EntryDiagnosticOutcome.Skipped, reason));
+                allDiagnostics.Add(new EntryDiagnostic(clip.Entry, EntryDiagnosticOutcome.Skipped, reason, clip.Title, clip.Author));
                 continue;
             }
 
