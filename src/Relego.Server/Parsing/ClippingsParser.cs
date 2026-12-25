@@ -1,5 +1,5 @@
-﻿using System.Globalization;
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
+using Relego.Server.Parsing.Locales;
 
 namespace Relego.Server.Parsing;
 
@@ -10,7 +10,6 @@ namespace Relego.Server.Parsing;
 public static partial class ClippingsParser
 {
     private const string Separator = "==========";
-    private const string DateFormat = "dddd, MMMM d, yyyy h:mm:ss tt";
 
     [GeneratedRegex(@"^- Your (?<type>Highlight|Note|Bookmark) on (?<location>.+?) \| Added on (?<date>.+)$")]
     private static partial Regex MetadataRegex();
@@ -161,7 +160,10 @@ public static partial class ClippingsParser
         return new RawClipping(title, author, location, addedOn, text, Entry: entryIndex);
     }
 
-    /// <summary>Reads the date of a clipping in the importing device's time zone.</summary>
+    /// <summary>
+    /// Reads the date of a clipping, written in any language of the Kindle locale table, in the
+    /// importing device's time zone.
+    /// </summary>
     /// <returns>
     /// <c>false</c> when the text is not a date; a date that falls in a daylight-saving gap is read
     /// but has no instant, so it yields <c>true</c> with a <c>null</c> date.
@@ -169,17 +171,9 @@ public static partial class ClippingsParser
     private static bool TryParseDate(string date, TimeZoneInfo sourceTimeZone, out DateTimeOffset? addedOn)
     {
         addedOn = null;
-        if (!DateTime.TryParseExact(
-                date,
-                DateFormat,
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out var localDateTime))
-        {
+        if (!KindleDateReader.TryRead(date, out var localDateTime))
             return false;
-        }
 
-        localDateTime = DateTime.SpecifyKind(localDateTime, DateTimeKind.Unspecified);
         if (!sourceTimeZone.IsInvalidTime(localDateTime))
             addedOn = new DateTimeOffset(localDateTime, sourceTimeZone.GetUtcOffset(localDateTime));
 
