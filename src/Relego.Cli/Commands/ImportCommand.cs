@@ -115,6 +115,11 @@ public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<Impo
         if (response.NotesAttached > 0)
             rows.Add(new Markup($"[green]✓[/] {Count(response.NotesAttached, "note")} added to the highlight {(response.NotesAttached == 1 ? "it annotates" : "they annotate")}"));
 
+        if (response.NotesReattached > 0)
+            rows.Add(new Markup(response.NotesReattached == 1
+                ? "[green]✓[/] [bold]1[/] note that an earlier import kept on its own moved to the highlight it annotates"
+                : $"[green]✓[/] {Count(response.NotesReattached, "note")} that an earlier import kept on their own moved to the highlights they annotate"));
+
         var setAside = new List<string>();
         if (response.DuplicatesInFile > 0)
             setAside.Add($"{Plural(response.DuplicatesInFile, "repeated entry", "repeated entries")} in the file");

@@ -209,6 +209,50 @@ public sealed class SyncRepositoryAnnotationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ImportAsync_NoteStoredAloneThenAttached_RemovesOnlyItsNoteOnlyRows()
+    {
+        await _repository.ImportAsync(_userId, Request(
+            NoteOnly(".prob A remark.", "Location 102"),
+            NoteOnly("An older remark.", "Location 102"),
+            NoteOnly("An unrelated remark.", "Location 102")));
+
+        var passage = Highlight("The passage.", ".prob A remark.", "Location 100-102");
+        passage.AttachedNotes = [new("An older remark.", "Location 102"), new(".prob A remark.", "Location 102")];
+        var response = await ImportAsync(passage);
+
+        Assert.Equal(2, response.NotesReattached);
+        var rows = await ReadAnnotationsAsync();
+        Assert.Equal(2, rows.Count);
+        var attached = Assert.Single(rows, row => row.Text == "The passage.");
+        Assert.Equal("A remark.", attached.Note);
+        Assert.Equal("prob", attached.Tags);
+        Assert.Equal("An unrelated remark.", Assert.Single(rows, row => row.Text.Length == 0).Note);
+    }
+
+    [Fact]
+    public async Task ImportAsync_NoteStoredAloneByCloudSync_IsKeptWhenTheFileAttachesIt()
+    {
+        await ImportAsync(NoteOnly("A remark.", "Location 102"));
+        var noteOnlyId = Assert.Single(await ReadAnnotationsAsync()).Id;
+        await using (var command = _connection.CreateCommand())
+        {
+            command.CommandText = """
+                INSERT INTO highlight_provenance (highlight_id, source_id, first_seen_at)
+                VALUES ($id, 'kindle-notebook', '2026-01-01T00:00:00Z');
+                """;
+            command.Parameters.AddWithValue("$id", noteOnlyId);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var passage = Highlight("The passage.", "A remark.", "Location 100-102");
+        passage.AttachedNotes = [new("A remark.", "Location 102")];
+        var response = await ImportAsync(passage);
+
+        Assert.Equal(0, response.NotesReattached);
+        Assert.Contains(await ReadAnnotationsAsync(), row => row.Id == noteOnlyId);
+    }
+
+    [Fact]
     public async Task ImportAsync_MarkersOnlyNote_StillLeavesACarriedNote()
     {
         await ImportAsync(Highlight("The passage.", ".h1", "Location 100-110"));
@@ -306,6 +350,14 @@ public sealed class SyncRepositoryAnnotationTests : IAsyncLifetime
     private static SyncHighlightRequest Highlight(string text, string? note, string? position) => new()
     {
         Text = text,
+        Note = note,
+        Position = position,
+        AddedOn = AddedOn,
+    };
+
+    private static SyncHighlightRequest NoteOnly(string note, string position) => new()
+    {
+        Text = string.Empty,
         Note = note,
         Position = position,
         AddedOn = AddedOn,

@@ -40,8 +40,10 @@ path *inside* the container. See [Import](/docs/import/).
 The import result lists the entries Relego left out by number, grouped by
 problem; everything else in the file was imported. The usual cause is a Kindle
 set to a language whose clippings Relego does not read yet, or a file edited by
-another tool. See [When some entries cannot be read](/docs/import/#when-some-entries-cannot-be-read)
-for how to find the entries and report them.
+another tool. In `My Clippings.txt`, count from entry 1; each `==========` line
+ends an entry. To [report an unreadable Kindle entry](https://github.com/Krusty93/relego/issues),
+include the device language and the header line below the book title. Leave
+out the passage if it is private.
 
 ### Highlights I made in the Kindle app are missing
 

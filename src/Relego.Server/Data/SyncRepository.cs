@@ -49,10 +49,12 @@ public sealed class SyncRepository(IDbConnection connection)
                 var position = string.IsNullOrWhiteSpace(highlight.Position) ? null : highlight.Position.Trim();
                 var markers = AnnotationMarkerParser.Parse(highlight.Note);
 
-                // A note that is nothing but markers leaves no prose; on a note-only annotation the
-                // raw note is kept so the row still carries something (a row needs a passage or a note).
-                var note = markers.Note
-                    ?? (text.Length == 0 && !string.IsNullOrWhiteSpace(highlight.Note) ? highlight.Note.Trim() : null);
+                var note = text.Length == 0 && !string.IsNullOrWhiteSpace(highlight.Note)
+                    ? NoteOnlyForm(highlight.Note)
+                    : markers.Note;
+
+                if (text.Length > 0)
+                    response.NotesReattached += await RemoveNotesStoredAloneAsync(userId, bookId, highlight.AttachedNotes, transaction);
 
                 var sourcePosition = SourcePosition.Parse(position);
 
@@ -149,5 +151,55 @@ public sealed class SyncRepository(IDbConnection connection)
 
         transaction.Commit();
         return response;
+    }
+
+    /// <summary>
+    /// The note an annotation that is only a note stores. A note that is nothing but markers leaves
+    /// no prose, so the raw note is kept and the row still carries something (a row needs a passage
+    /// or a note).
+    /// </summary>
+    private static string NoteOnlyForm(string rawNote) =>
+        AnnotationMarkerParser.Parse(rawNote).Note ?? rawNote.Trim();
+
+    /// <summary>
+    /// Removes the note-only annotations an earlier import made of notes that now arrive attached to
+    /// their passage (#536). Only rows a file import created are removed: a row a cloud sync
+    /// references is left alone.
+    /// </summary>
+    /// <returns>The number of annotations removed.</returns>
+    private async Task<int> RemoveNotesStoredAloneAsync(
+        int userId,
+        int bookId,
+        List<SyncAttachedNote> attachedNotes,
+        IDbTransaction transaction)
+    {
+        var removed = 0;
+        foreach (var attached in attachedNotes)
+        {
+            if (string.IsNullOrWhiteSpace(attached.Note) || string.IsNullOrWhiteSpace(attached.Position))
+                continue;
+
+            removed += await connection.ExecuteAsync(
+                """
+                DELETE FROM highlights
+                WHERE user_id = @UserId
+                  AND book_id = @BookId
+                  AND text = ''
+                  AND note = @Note
+                  AND source_position = @Position
+                  AND NOT EXISTS (SELECT 1 FROM highlight_provenance WHERE highlight_id = highlights.id)
+                  AND NOT EXISTS (SELECT 1 FROM sync_book_highlights WHERE highlight_id = highlights.id)
+                """,
+                new
+                {
+                    UserId = userId,
+                    BookId = bookId,
+                    Note = NoteOnlyForm(attached.Note),
+                    Position = attached.Position.Trim(),
+                },
+                transaction);
+        }
+
+        return removed;
     }
 }
