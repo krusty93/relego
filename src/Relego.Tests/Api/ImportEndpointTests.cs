@@ -304,7 +304,7 @@ public sealed class ImportEndpointTests : IDisposable
             + Entry("Your Bookmark on Location 300 | Added on Thursday, January 1, 2026 12:03:00 AM")
             + Entry("Your Clip on Location 50 | Added on Thursday, January 1, 2026 12:04:00 AM", "Unknown type.")
             + Entry("Your Clip on Location 60 | Added on Thursday, January 1, 2026 12:05:00 AM", "Unknown type.")
-            + Entry("Your Highlight on Location 500 | Added on 1 January 2026 00:06:00", "Second passage."));
+            + Entry("Your Highlight on Location 500 | Added on the first winter morning", "Second passage."));
 
         using var first = await UploadAsync(export, "My Clippings.txt");
         using var second = await UploadAsync(export, "My Clippings.txt");
