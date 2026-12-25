@@ -84,6 +84,32 @@ Kindle clipping dates use the importing device's local time zone.
 After your next reading session, import the file again. Relego skips highlights
 already in your library.
 
+### When some entries cannot be read
+
+Relego tells you what happened to every entry in the file. Besides new
+highlights and the ones already in your library, the result can list:
+
+- **Notes added to highlights**: notes saved with the passage they annotate
+  rather than as separate quotes.
+- **Repeated in the file**: the same highlight written more than once, kept once.
+- **Nothing to import, such as bookmarks**: entries with no passage or note.
+- **Could not be read**: entries Relego did not understand, so it left them out.
+
+Unreadable entries never stop the rest of the file from importing. Relego
+groups them by problem and names them by entry number: the first entry in
+`My Clippings.txt` is entry 1, and each `==========` line ends an entry. Use
+those numbers to find them in the file. A file in which no entry can be read
+imports nothing and says why.
+
+If an entry is not readable, check that the file is exactly as your reader
+wrote it. If it is, the entry is probably in a layout or a language Relego does
+not know yet. [Open an issue](https://github.com/Krusty93/relego/issues) with
+your reader's language and the entry's header line (the line under the book
+title), so Relego can learn it. Leave out the passage if it is private.
+
+A note Relego could not read stays as it was in your library. A later import
+never erases it, so you can import again once Relego reads the entry.
+
 ### Kindle
 
 To sync eligible cloud highlights automatically, install and connect the

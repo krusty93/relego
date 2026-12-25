@@ -2158,6 +2158,21 @@ select.control {
   margin: var(--sp-2) 0 0;
 }
 
+/* What an import could not read: the reason leads, the entry numbers to look up follow quietly. */
+.import-diagnostics .plain-list {
+  margin: var(--sp-2) 0 var(--sp-3);
+  color: var(--ink);
+}
+
+.import-diagnostics .plain-list:last-child {
+  margin-bottom: 0;
+}
+
+.import-diagnostics .entries {
+  color: var(--ink-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
 .diagnostics {
   margin-top: var(--sp-3);
   display: grid;

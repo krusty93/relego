@@ -6,9 +6,14 @@ import { ErrorNote } from "../components/ui";
 import { api, ApiError } from "../lib/api";
 import { formatBytes, formatCount, plural } from "../lib/format";
 import { useToasts } from "../lib/toasts";
-import type { ImportResponse } from "../lib/types";
+import type { ImportDiagnostic, ImportResponse } from "../lib/types";
 
 const MAX_BYTES = 64 * 1024 * 1024;
+
+const ISSUES_URL = "https://github.com/Krusty93/relego/issues";
+
+// Entries in a format Relego does not know yet, usually a reader set to a language it cannot read.
+const UNKNOWN_FORMAT_REASONS = new Set(["header-unreadable"]);
 
 export function ImportPage() {
   const navigate = useNavigate();
@@ -28,11 +33,7 @@ export function ImportPage() {
       setResult(response);
       setError(null);
       void queryClient.invalidateQueries();
-      push(
-        response.newHighlights > 0
-          ? `Added ${plural(response.newHighlights, "highlight")}.`
-          : "Nothing new — Relego already had every highlight in that file.",
-      );
+      push(importToast(response));
     },
     onError: (uploadError) => {
       setResult(null);
@@ -192,14 +193,39 @@ export function ImportPage() {
             <h2>Imported {result.fileName}</h2>
             <p>
               Read as {result.sourceName}.{" "}
-              {formatCount(result.entriesProcessed)} entries processed.
+              {plural(result.entriesProcessed, "entry", "entries")} read.
             </p>
           </header>
+          <ImportDiagnostics result={result} />
           <dl className="dl">
             <dt>New highlights</dt>
             <dd>{formatCount(result.newHighlights)}</dd>
             <dt>Already had</dt>
             <dd>{formatCount(result.duplicateHighlights)}</dd>
+            {result.notesAttached > 0 ? (
+              <>
+                <dt>Notes added to highlights</dt>
+                <dd>{formatCount(result.notesAttached)}</dd>
+              </>
+            ) : null}
+            {result.duplicatesInFile > 0 ? (
+              <>
+                <dt>Repeated in the file</dt>
+                <dd>{formatCount(result.duplicatesInFile)}</dd>
+              </>
+            ) : null}
+            {result.entriesIgnored > 0 ? (
+              <>
+                <dt>Nothing to import, such as bookmarks</dt>
+                <dd>{formatCount(result.entriesIgnored)}</dd>
+              </>
+            ) : null}
+            {result.entriesSkipped > 0 ? (
+              <>
+                <dt>Could not be read</dt>
+                <dd>{formatCount(result.entriesSkipped)}</dd>
+              </>
+            ) : null}
             <dt>New books</dt>
             <dd>{formatCount(result.newBooks)}</dd>
             <dt>New authors</dt>
@@ -224,5 +250,111 @@ export function ImportPage() {
         </div>
       ) : null}
     </section>
+  );
+}
+
+function importToast(response: ImportResponse): string {
+  const unread =
+    response.entriesSkipped > 0
+      ? ` ${plural(response.entriesSkipped, "entry", "entries")} could not be read.`
+      : "";
+
+  if (response.newHighlights > 0)
+    return `Added ${plural(response.newHighlights, "highlight")}.${unread}`;
+  if (response.entriesSkipped > 0) return `Nothing new was added.${unread}`;
+  if (response.highlightsParsed === 0)
+    return "That file has no highlights to import.";
+  return "Nothing new — Relego already had every highlight in that file.";
+}
+
+function describeEntries(diagnostic: ImportDiagnostic): string {
+  if (diagnostic.entries.length === 0)
+    return `(${plural(diagnostic.count, "entry", "entries")})`;
+
+  const label = diagnostic.entries.length === 1 ? "Entry" : "Entries";
+  const more = diagnostic.count - diagnostic.entries.length;
+  const listed = diagnostic.entries.join(", ");
+  return more > 0
+    ? `(${label} ${listed} and ${formatCount(more)} more)`
+    : `(${label} ${listed})`;
+}
+
+/** Explains, by entry number, what Relego could not read in the imported file. */
+function ImportDiagnostics({ result }: { result: ImportResponse }) {
+  const skipped = result.diagnostics.filter(
+    (diagnostic) => diagnostic.outcome === "skipped",
+  );
+  const caveats = result.diagnostics.filter(
+    (diagnostic) => diagnostic.outcome === "warning",
+  );
+  if (skipped.length === 0 && caveats.length === 0) return null;
+
+  const unknownFormat = skipped.some((diagnostic) =>
+    UNKNOWN_FORMAT_REASONS.has(diagnostic.reason),
+  );
+
+  return (
+    <div className="callout import-diagnostics" data-tone="warn">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <path d="M12 3.5 2.8 19.5h18.4L12 3.5Z" />
+        <path d="M12 10v4.2M12 17.1v.6" />
+      </svg>
+      <div>
+        {skipped.length > 0 ? (
+          <>
+            <p>
+              <strong>
+                {plural(result.entriesSkipped, "entry", "entries")} could not be
+                read
+              </strong>{" "}
+              and {result.entriesSkipped === 1 ? "was" : "were"} not imported.
+            </p>
+            <ul className="plain-list">
+              {skipped.map((diagnostic) => (
+                <li key={diagnostic.reason}>
+                  {diagnostic.message}{" "}
+                  <span className="entries">{describeEntries(diagnostic)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        {caveats.length > 0 ? (
+          <>
+            <p>
+              <strong>
+                {plural(result.warnings, "entry", "entries")}{" "}
+                {result.warnings === 1 ? "was" : "were"} imported with a caveat.
+              </strong>
+            </p>
+            <ul className="plain-list">
+              {caveats.map((diagnostic) => (
+                <li key={diagnostic.reason}>
+                  {diagnostic.message}{" "}
+                  <span className="entries">{describeEntries(diagnostic)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        {unknownFormat ? (
+          <p className="subtle">
+            If the file is exactly as your reader wrote it,{" "}
+            <a href={ISSUES_URL} target="_blank" rel="noreferrer noopener">
+              tell us your reader&apos;s language
+              <span className="sr-only"> (opens GitHub in a new tab)</span>
+            </a>{" "}
+            so Relego can read these entries.
+          </p>
+        ) : null}
+      </div>
+    </div>
   );
 }
