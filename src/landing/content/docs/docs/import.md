@@ -91,6 +91,10 @@ highlights and the ones already in your library, the result can list:
 
 - **Notes added to highlights**: notes saved with the passage they annotate
   rather than as separate quotes.
+- **Notes from earlier imports moved to their highlights**: notes an earlier
+  import kept as separate entries because it could not tell which passage they
+  belong to. They now sit on their passage, and the separate entry is gone along
+  with any weight or exclusion you gave it.
 - **Repeated in the file**: the same highlight written more than once, kept once.
 - **Nothing to import, such as bookmarks**: entries with no passage or note.
 - **Could not be read**: entries Relego did not understand, so it left them out.

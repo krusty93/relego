@@ -191,6 +191,8 @@ export interface ImportResponse {
   newBooks: number;
   newAuthors: number;
   notesAttached: number;
+  /** Notes an earlier import kept on their own that this import moved to their highlight. */
+  notesReattached: number;
   entriesIgnored: number;
   entriesSkipped: number;
   warnings: number;

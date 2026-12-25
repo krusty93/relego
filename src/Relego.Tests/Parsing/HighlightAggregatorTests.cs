@@ -265,6 +265,27 @@ public sealed class HighlightAggregatorTests
         Assert.Equal("A Book", diagnostic.Title);
     }
 
+    [Fact]
+    public void Aggregate_NoteAttachedByPosition_ListsEveryVersionOnThePassage()
+    {
+        var result = HighlightAggregator.Aggregate(
+        [
+            Highlight("Location 100-102", "A passage.", Day1),
+            Note("Location 102", "First wording.", Day1),
+            Note("Location 102", "Second wording.", Day2),
+            new RawClipping("Kobo Book", "Author", Location: null, Day1, Text: "Anchored."),
+            new RawClipping("Kobo Book", "Author", Location: null, Day2, Text: "Anchored.", Note: "A Kobo note."),
+        ], totalEntriesProcessed: 5);
+
+        var kindle = Assert.Single(result.Books, book => book.Title == "A Book").Highlights;
+        Assert.Equal(
+            [new AttachedNote("First wording.", "Location 102"), new AttachedNote("Second wording.", "Location 102")],
+            Assert.Single(kindle).AttachedNotes);
+        var kobo = Assert.Single(result.Books, book => book.Title == "Kobo Book").Highlights;
+        Assert.Equal("A Kobo note.", Assert.Single(kobo).Note);
+        Assert.Null(Assert.Single(kobo).AttachedNotes);
+    }
+
     private static RawClipping Highlight(
         string location,
         string text,
