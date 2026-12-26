@@ -6,8 +6,8 @@ using Relego.Server.Parsing.Locales;
 namespace Relego.Tests.Parsing;
 
 /// <summary>
-/// Reads a whole <c>My Clippings.txt</c> in every Kindle device language of the locale table
-/// (issue #536, ADR-012). Each language's file holds a highlight by page and location, a note
+/// Reads a whole <c>My Clippings.txt</c> in every language of the Kindle language menu (issue
+/// #536, ADR-012). Each language's file holds a highlight by page and location, a note
 /// inside it, a highlight by location alone with its month name in capitals, two bookmarks, a
 /// header with extra spaces and a page label without a number. A file that mixes languages
 /// imports in full, and entries in a language the table does not list are skipped with a reason
@@ -20,10 +20,12 @@ public sealed class KindleClippingsLocaleMatrixTests
     private static readonly DateTimeOffset AddedOn = new(2026, 3, 2, 20, 41, 0, TimeSpan.Zero);
 
     /// <summary>
-    /// Header lines for one device language, where <c>{date}</c> stands for the date text. Every
-    /// sample writes the same moment, 2 March 2026 at 20:41.
+    /// Header lines written by a Kindle set to one entry of its language menu, where <c>{date}</c>
+    /// stands for the date text. Every sample writes the same moment, 2 March 2026 at 20:41.
     /// </summary>
     private sealed record LocaleSample(
+        string MenuEntry,
+        string Locale,
         string Date,
         string HighlightOnPageAndLocation,
         string NoteInsideThatHighlight,
@@ -33,27 +35,16 @@ public sealed class KindleClippingsLocaleMatrixTests
         string HighlightOnRomanPage,
         string BookmarkOnCover);
 
-    private static readonly Dictionary<string, LocaleSample> Samples = new(StringComparer.Ordinal)
-    {
-        ["en"] = new(
-            "Monday, March 2, 2026 8:41:00 PM",
-            "- Your Highlight on page 12 | Location 100-102 | Added on {date}",
-            "- Your Note on page 12 | Location 102 | Added on {date}",
-            "- Your Highlight on Location 200-202 | Added on {date}",
-            "- Your Bookmark on Location 300 | Added on {date}",
-            "-  Your Highlight on Location 400-402  | Added on {date}",
-            "- Your Highlight on page xxvii | Location 500-502 | Added on {date}",
-            "- Your Bookmark on page Cover | Added on {date}"),
-        ["it"] = new(
-            "lunedì 2 marzo 2026 20:41:00",
-            "- La tua evidenziazione a pagina 12 | posizione 100-102 | Aggiunto in data {date}",
-            "- La tua nota a pagina 12 | posizione 102 | Aggiunto in data {date}",
-            "- La tua evidenziazione alla posizione 200-202 | Aggiunto in data {date}",
-            "- Il tuo segnalibro alla posizione 300 | Aggiunto in data {date}",
-            "-  La tua evidenziazione alla posizione 400-402  | Aggiunto in data {date}",
-            "- La tua evidenziazione a pagina xxvii | posizione 500-502 | Aggiunto in data {date}",
-            "- Il tuo segnalibro a pagina Cover | Aggiunto in data {date}"),
-        ["de"] = new(
+    /// <summary>
+    /// One sample for each entry of the Kindle language menu, in menu order (ADR-012). English
+    /// (United Kingdom) and English (United States) write the same header words, so they share the
+    /// <c>en</c> locale; the United Kingdom writes the day first with a 24-hour clock.
+    /// </summary>
+    private static readonly LocaleSample[] Samples =
+    [
+        new(
+            "Deutsch",
+            "de",
             "Montag, 2. März 2026 20:41:00",
             "- Ihre Markierung auf Seite 12 | Position 100-102 | Hinzugefügt am {date}",
             "- Ihre Notiz auf Seite 12 | Position 102 | Hinzugefügt am {date}",
@@ -62,7 +53,31 @@ public sealed class KindleClippingsLocaleMatrixTests
             "-  Ihre Markierung bei Position 400-402  | Hinzugefügt am {date}",
             "- Ihre Markierung auf Seite xxvii | Position 500-502 | Hinzugefügt am {date}",
             "- Ihr Lesezeichen auf Seite Cover | Hinzugefügt am {date}"),
-        ["es"] = new(
+        new(
+            "English (United Kingdom)",
+            "en",
+            "Monday, 2 March 2026 20:41:00",
+            "- Your Highlight on page 12 | Location 100-102 | Added on {date}",
+            "- Your Note on page 12 | Location 102 | Added on {date}",
+            "- Your Highlight on Location 200-202 | Added on {date}",
+            "- Your Bookmark on Location 300 | Added on {date}",
+            "-  Your Highlight on Location 400-402  | Added on {date}",
+            "- Your Highlight on page xxvii | Location 500-502 | Added on {date}",
+            "- Your Bookmark on page Cover | Added on {date}"),
+        new(
+            "English (United States)",
+            "en",
+            "Monday, March 2, 2026 8:41:00 PM",
+            "- Your Highlight on page 12 | Location 100-102 | Added on {date}",
+            "- Your Note on page 12 | Location 102 | Added on {date}",
+            "- Your Highlight on Location 200-202 | Added on {date}",
+            "- Your Bookmark on Location 300 | Added on {date}",
+            "-  Your Highlight on Location 400-402  | Added on {date}",
+            "- Your Highlight on page xxvii | Location 500-502 | Added on {date}",
+            "- Your Bookmark on page Cover | Added on {date}"),
+        new(
+            "Español",
+            "es",
             "lunes, 2 de marzo de 2026 20:41:00",
             "- Tu subrayado en la página 12 | posición 100-102 | Añadido el {date}",
             "- Tu nota en la página 12 | posición 102 | Añadido el {date}",
@@ -71,7 +86,9 @@ public sealed class KindleClippingsLocaleMatrixTests
             "-  Tu subrayado en la posición 400-402  | Añadido el {date}",
             "- Tu subrayado en la página xxvii | posición 500-502 | Añadido el {date}",
             "- Tu marcador en la página Cover | Añadido el {date}"),
-        ["fr"] = new(
+        new(
+            "Français",
+            "fr",
             "lundi 2 mars 2026 20:41:00",
             "- Votre surlignement sur la page 12 | emplacement 100-102 | Ajouté le {date}",
             "- Votre note sur la page 12 | emplacement 102 | Ajouté le {date}",
@@ -80,34 +97,20 @@ public sealed class KindleClippingsLocaleMatrixTests
             "-  Votre surlignement à l'emplacement 400-402  | Ajouté le {date}",
             "- Votre surlignement sur la page xxvii | emplacement 500-502 | Ajouté le {date}",
             "- Votre signet sur la page Cover | Ajouté le {date}"),
-        ["pt-BR"] = new(
-            "segunda-feira, 2 de março de 2026 20:41:00",
-            "- Seu destaque na página 12 | posição 100-102 | Adicionado: {date}",
-            "- Sua nota na página 12 | posição 102 | Adicionado: {date}",
-            "- Seu destaque ou posição 200-202 | Adicionado: {date}",
-            "- Seu marcador ou posição 300 | Adicionado: {date}",
-            "-  Seu destaque ou posição 400-402  | Adicionado: {date}",
-            "- Seu destaque na página xxvii | posição 500-502 | Adicionado: {date}",
-            "- Seu marcador na página Cover | Adicionado: {date}"),
-        ["nl"] = new(
-            "maandag 2 maart 2026 20:41:00",
-            "- Uw highlight op pagina 12 | locatie 100-102 | Toegevoegd op {date}",
-            "- Uw notitie op pagina 12 | locatie 102 | Toegevoegd op {date}",
-            "- Uw highlight op locatie 200-202 | Toegevoegd op {date}",
-            "- Uw bladwijzer op locatie 300 | Toegevoegd op {date}",
-            "-  Uw highlight op locatie 400-402  | Toegevoegd op {date}",
-            "- Uw highlight op pagina xxvii | locatie 500-502 | Toegevoegd op {date}",
-            "- Uw bladwijzer op pagina Cover | Toegevoegd op {date}"),
-        ["ru"] = new(
-            "понедельник, 2 марта 2026 г. в 20:41:00",
-            "- Ваш выделенный отрывок на странице 12 | место 100-102 | Добавлено: {date}",
-            "- Ваша заметка на странице 12 | место 102 | Добавлено: {date}",
-            "- Ваш выделенный отрывок в месте 200-202 | Добавлено: {date}",
-            "- Ваша закладка в месте 300 | Добавлено: {date}",
-            "-  Ваш выделенный отрывок в месте 400-402  | Добавлено: {date}",
-            "- Ваш выделенный отрывок на странице xxvii | место 500-502 | Добавлено: {date}",
-            "- Ваша закладка на странице Cover | Добавлено: {date}"),
-        ["ja"] = new(
+        new(
+            "Italiano",
+            "it",
+            "lunedì 2 marzo 2026 20:41:00",
+            "- La tua evidenziazione a pagina 12 | posizione 100-102 | Aggiunto in data {date}",
+            "- La tua nota a pagina 12 | posizione 102 | Aggiunto in data {date}",
+            "- La tua evidenziazione alla posizione 200-202 | Aggiunto in data {date}",
+            "- Il tuo segnalibro alla posizione 300 | Aggiunto in data {date}",
+            "-  La tua evidenziazione alla posizione 400-402  | Aggiunto in data {date}",
+            "- La tua evidenziazione a pagina xxvii | posizione 500-502 | Aggiunto in data {date}",
+            "- Il tuo segnalibro a pagina Cover | Aggiunto in data {date}"),
+        new(
+            "日本語",
+            "ja",
             "2026年3月2日月曜日 20:41:00",
             "- 12ページ|位置No. 100-102のハイライト |作成日: {date}",
             "- 12ページ|位置No. 102のメモ |作成日: {date}",
@@ -116,7 +119,42 @@ public sealed class KindleClippingsLocaleMatrixTests
             "-  位置No. 400-402のハイライト  |作成日: {date}",
             "- xxviiページ|位置No. 500-502のハイライト |作成日: {date}",
             "- Coverページのブックマーク |作成日: {date}"),
-        ["zh-Hans"] = new(
+        new(
+            "Nederlands",
+            "nl",
+            "maandag 2 maart 2026 20:41:00",
+            "- Uw highlight op pagina 12 | locatie 100-102 | Toegevoegd op {date}",
+            "- Uw notitie op pagina 12 | locatie 102 | Toegevoegd op {date}",
+            "- Uw highlight op locatie 200-202 | Toegevoegd op {date}",
+            "- Uw bladwijzer op locatie 300 | Toegevoegd op {date}",
+            "-  Uw highlight op locatie 400-402  | Toegevoegd op {date}",
+            "- Uw highlight op pagina xxvii | locatie 500-502 | Toegevoegd op {date}",
+            "- Uw bladwijzer op pagina Cover | Toegevoegd op {date}"),
+        new(
+            "Português (Brasil)",
+            "pt-BR",
+            "segunda-feira, 2 de março de 2026 20:41:00",
+            "- Seu destaque na página 12 | posição 100-102 | Adicionado: {date}",
+            "- Sua nota na página 12 | posição 102 | Adicionado: {date}",
+            "- Seu destaque ou posição 200-202 | Adicionado: {date}",
+            "- Seu marcador ou posição 300 | Adicionado: {date}",
+            "-  Seu destaque ou posição 400-402  | Adicionado: {date}",
+            "- Seu destaque na página xxvii | posição 500-502 | Adicionado: {date}",
+            "- Seu marcador na página Cover | Adicionado: {date}"),
+        new(
+            "Русский",
+            "ru",
+            "понедельник, 2 марта 2026 г. в 20:41:00",
+            "- Ваш выделенный отрывок на странице 12 | место 100-102 | Добавлено: {date}",
+            "- Ваша заметка на странице 12 | место 102 | Добавлено: {date}",
+            "- Ваш выделенный отрывок в месте 200-202 | Добавлено: {date}",
+            "- Ваша закладка в месте 300 | Добавлено: {date}",
+            "-  Ваш выделенный отрывок в месте 400-402  | Добавлено: {date}",
+            "- Ваш выделенный отрывок на странице xxvii | место 500-502 | Добавлено: {date}",
+            "- Ваша закладка на странице Cover | Добавлено: {date}"),
+        new(
+            "简体中文",
+            "zh-Hans",
             "2026年3月2日星期一 下午8:41:00",
             "- 您在第 12 页（位置 #100-102）的标注 | 添加于 {date}",
             "- 您在第 12 页（位置 #102）的笔记 | 添加于 {date}",
@@ -125,15 +163,15 @@ public sealed class KindleClippingsLocaleMatrixTests
             "-  您在位置 #400-402的标注  | 添加于 {date}",
             "- 您在第 xxvii 页（位置 #500-502）的标注 | 添加于 {date}",
             "- 您在第 Cover 页的书签 | 添加于 {date}"),
-    };
+    ];
 
-    public static TheoryData<string> Locales
+    public static TheoryData<string> MenuEntries
     {
         get
         {
             var data = new TheoryData<string>();
-            foreach (var locale in Samples.Keys)
-                data.Add(locale);
+            foreach (var sample in Samples)
+                data.Add(sample.MenuEntry);
 
             return data;
         }
@@ -144,14 +182,14 @@ public sealed class KindleClippingsLocaleMatrixTests
     {
         Assert.Equal(
             KindleLocaleTable.Default.Locales.Select(locale => locale.Id).Order(StringComparer.Ordinal),
-            Samples.Keys.Order(StringComparer.Ordinal));
+            Samples.Select(sample => sample.Locale).Distinct().Order(StringComparer.Ordinal));
     }
 
     [Theory]
-    [MemberData(nameof(Locales))]
-    public async Task ParseAsync_FileFromADeviceInThatLanguage_ReadsEveryEntry(string locale)
+    [MemberData(nameof(MenuEntries))]
+    public async Task ParseAsync_FileFromADeviceInThatLanguage_ReadsEveryEntry(string menuEntry)
     {
-        using var reader = new StringReader(Clippings("Book (Author)", Samples[locale]));
+        using var reader = new StringReader(Clippings("Book (Author)", Sample(menuEntry)));
         var result = await ClippingsParser.ParseAsync(reader, sourceTimeZone: TimeZoneInfo.Utc);
 
         var book = Assert.Single(result.Books);
@@ -168,16 +206,16 @@ public sealed class KindleClippingsLocaleMatrixTests
     [Fact]
     public async Task ParseAsync_FileMixingEveryLanguage_ReadsEveryEntry()
     {
-        var input = string.Concat(Samples.Select(sample => Clippings($"Book {sample.Key} (Author)", sample.Value)));
+        var input = string.Concat(Samples.Select((sample, index) => Clippings($"Book {index} (Author)", sample)));
 
         using var reader = new StringReader(input);
         var result = await ClippingsParser.ParseAsync(reader, sourceTimeZone: TimeZoneInfo.Utc);
 
-        Assert.Equal(Samples.Keys.Select(locale => $"Book {locale}"), result.Books.Select(book => book.Title));
+        Assert.Equal(Samples.Select((_, index) => $"Book {index}"), result.Books.Select(book => book.Title));
         Assert.All(result.Books, AssertSampleHighlights);
-        Assert.Equal(7 * Samples.Count, result.TotalEntriesProcessed);
-        Assert.Equal(Samples.Count, result.NotesAttached);
-        Assert.Equal(2 * Samples.Count, result.EntriesIgnored);
+        Assert.Equal(7 * Samples.Length, result.TotalEntriesProcessed);
+        Assert.Equal(Samples.Length, result.NotesAttached);
+        Assert.Equal(2 * Samples.Length, result.EntriesIgnored);
         Assert.Equal(0, result.EntriesSkipped);
         Assert.Empty(result.Diagnostics);
     }
@@ -185,7 +223,7 @@ public sealed class KindleClippingsLocaleMatrixTests
     [Fact]
     public async Task ParseAsync_EntriesInALanguageTheTableDoesNotList_AreSkippedWithAReasonAndTheRestImports()
     {
-        var input = Clippings("English Book (Author)", Samples["en"])
+        var input = Clippings("English Book (Author)", Sample("English (United States)"))
             + Entry(
                 "Unlisted Book (Author)",
                 "- Twoje zakreślenie w lokalizacji 100-102 | Dodano: poniedziałek, 2 marca 2026 20:41:00",
@@ -194,7 +232,7 @@ public sealed class KindleClippingsLocaleMatrixTests
                 "Unlisted Book (Author)",
                 "- 내 하이라이트 위치 200-202 | 추가 날짜: 2026년 3월 2일 월요일 오후 8:41:00",
                 "Another passage in an unlisted language.")
-            + Clippings("Italian Book (Author)", Samples["it"]);
+            + Clippings("Italian Book (Author)", Sample("Italiano"));
 
         using var reader = new StringReader(input);
         var result = await ClippingsParser.ParseAsync(reader, sourceTimeZone: TimeZoneInfo.Utc);
@@ -226,6 +264,9 @@ public sealed class KindleClippingsLocaleMatrixTests
             }));
         Assert.All(book.Highlights, highlight => Assert.Equal(AddedOn, highlight.AddedOn));
     }
+
+    private static LocaleSample Sample(string menuEntry)
+        => Samples.Single(sample => sample.MenuEntry == menuEntry);
 
     private static string Clippings(string book, LocaleSample sample)
         => Entry(book, Header(sample.HighlightOnPageAndLocation, sample.Date), "Passage one.")
