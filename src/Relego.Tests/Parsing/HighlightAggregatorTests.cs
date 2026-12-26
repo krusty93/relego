@@ -3,8 +3,8 @@
 namespace Relego.Tests.Parsing;
 
 /// <summary>
-/// Covers the note-attachment rules of research.md R2: a note joins the passage that starts at the
-/// same position, never the passage whose text it resembles.
+/// Covers the note-attachment rules of research.md R2: a note joins the passage of the same counter
+/// whose range contains its position, never the passage whose text it resembles.
 /// </summary>
 public sealed class HighlightAggregatorTests
 {
@@ -167,17 +167,115 @@ public sealed class HighlightAggregatorTests
         Assert.Equal(1, result.DuplicatesRemoved);
     }
 
+    [Fact]
+    public void Aggregate_NoteAtTheBoundaryOfTwoPassages_AttachesToThePassageEndingThere()
+    {
+        var result = HighlightAggregator.Aggregate(
+        [
+            Highlight("Location 100-102", "The earlier passage.", Day1),
+            Highlight("Location 102-105", "The later passage.", Day1),
+            Note("Location 102", "About the earlier one.", Day2),
+        ], totalEntriesProcessed: 3);
+
+        var highlights = result.Books[0].Highlights;
+        Assert.Equal("About the earlier one.", Assert.Single(highlights, h => h.Text == "The earlier passage.").Note);
+        Assert.Null(Assert.Single(highlights, h => h.Text == "The later passage.").Note);
+        Assert.Equal(1, result.NotesAttached);
+    }
+
+    [Fact]
+    public void Aggregate_NoteInsideOverlappingPassages_AttachesToTheNarrowest()
+    {
+        var result = HighlightAggregator.Aggregate(
+        [
+            Highlight("Location 100-120", "The whole page.", Day1),
+            Highlight("Location 105-110", "One sentence.", Day1),
+            Note("Location 108", "About the sentence.", Day2),
+        ], totalEntriesProcessed: 3);
+
+        var highlights = result.Books[0].Highlights;
+        Assert.Equal("About the sentence.", Assert.Single(highlights, h => h.Text == "One sentence.").Note);
+        Assert.Null(Assert.Single(highlights, h => h.Text == "The whole page.").Note);
+    }
+
+    [Fact]
+    public void Aggregate_LocalizedPageAndLocation_KeepsPassagesOnOnePageApartAndAttachesByLocation()
+    {
+        var result = HighlightAggregator.Aggregate(
+        [
+            Highlight("pagina 12 | posizione 180-181", "Primo passaggio.", Day1),
+            Highlight("pagina 12 | posizione 185-186", "Secondo passaggio.", Day1),
+            Note("pagina 12 | posizione 186", "Sul secondo.", Day2),
+        ], totalEntriesProcessed: 3);
+
+        var highlights = result.Books[0].Highlights;
+        Assert.Equal(2, highlights.Count);
+        Assert.Null(Assert.Single(highlights, h => h.Text == "Primo passaggio.").Note);
+        Assert.Equal("Sul secondo.", Assert.Single(highlights, h => h.Text == "Secondo passaggio.").Note);
+        Assert.Equal(0, result.DuplicatesRemoved);
+    }
+
+    [Fact]
+    public void Aggregate_UndatedNoteAfterADatedOne_DoesNotReplaceIt()
+    {
+        var result = HighlightAggregator.Aggregate(
+        [
+            Highlight("Location 200-210", "A passage.", Day1),
+            Note("Location 200", "Dated wording.", Day2),
+            Note("Location 200", "Undated wording.", addedOn: null),
+        ], totalEntriesProcessed: 3);
+
+        Assert.Equal("Dated wording.", Assert.Single(result.Books[0].Highlights).Note);
+        Assert.Equal(1, result.DuplicatesRemoved);
+    }
+
+    [Fact]
+    public void Aggregate_NotesAtDifferentPositionsChoosingOnePassage_TheOneAtItsEndWinsAndTheOtherStaysAlone()
+    {
+        var result = HighlightAggregator.Aggregate(
+        [
+            Highlight("Location 100-105", "A passage.", Day1),
+            Note("Location 100", "At the start.", Day2),
+            Note("Location 105", "At the end.", Day2),
+        ], totalEntriesProcessed: 3);
+
+        var highlights = result.Books[0].Highlights;
+        Assert.Equal("At the end.", Assert.Single(highlights, h => h.Text == "A passage.").Note);
+        Assert.Equal("At the start.", Assert.Single(highlights, h => h.Text.Length == 0).Note);
+        Assert.Equal(1, result.NotesAttached);
+        Assert.Equal(0, result.DuplicatesRemoved);
+    }
+
+    [Fact]
+    public void Aggregate_NoteAtAPositionThatCannotBeRead_StaysAloneAndIsReported()
+    {
+        var result = HighlightAggregator.Aggregate(
+        [
+            Highlight("pagina xxvii | posizione 5-6", "Un passaggio.", Day1),
+            Note("pagina xxvii", "Una nota.", Day2),
+            new RawClipping("Kobo Book", "Author", Location: null, Day1, Text: "Anchored.", Note: "A Kobo note."),
+        ], totalEntriesProcessed: 3);
+
+        var highlights = result.Books[0].Highlights;
+        Assert.Null(Assert.Single(highlights, h => h.Text == "Un passaggio.").Note);
+        Assert.Equal("Una nota.", Assert.Single(highlights, h => h.Text.Length == 0).Note);
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(EntryDiagnosticOutcome.Warning, diagnostic.Outcome);
+        Assert.Equal(EntryDiagnosticReasons.NotePositionUnreadable, diagnostic.Reason);
+        Assert.Equal("A Book", diagnostic.Title);
+    }
+
     private static RawClipping Highlight(
         string location,
         string text,
-        DateTimeOffset addedOn,
+        DateTimeOffset? addedOn,
         string title = "A Book")
         => new(title, "Author", location, addedOn, text);
 
     private static RawClipping Note(
         string location,
         string note,
-        DateTimeOffset addedOn,
+        DateTimeOffset? addedOn,
         string title = "A Book")
         => new(title, "Author", location, addedOn, Text: string.Empty, Note: note);
 }

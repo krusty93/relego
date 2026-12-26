@@ -54,13 +54,17 @@ public static class EntryDiagnosticReasons
     /// <summary>An entry imported without a date because its date could not be read.</summary>
     public const string DateUnreadable = "date-unreadable";
 
+    /// <summary>A note imported on its own because the position it was written at could not be read.</summary>
+    public const string NotePositionUnreadable = "note-position-unreadable";
+
     /// <summary>
     /// Whether an entry diagnosed with <paramref name="reason"/> may have been a note this import
     /// could not read, so the stored notes of its book must not be cleared.
     /// </summary>
     /// <param name="reason">Reason code from this class.</param>
-    /// <returns><c>true</c> when the entry's type or note position is unknown.</returns>
-    public static bool MayHideNote(string reason) => reason is MissingMetadata or HeaderUnreadable;
+    /// <returns><c>true</c> when the entry's type is unknown or a note could not be placed.</returns>
+    public static bool MayHideNote(string reason) =>
+        reason is MissingMetadata or HeaderUnreadable or NotePositionUnreadable;
 
     /// <summary>Explains a reason code in terms the reader can act on.</summary>
     /// <param name="reason">Reason code from this class.</param>
@@ -75,6 +79,7 @@ public static class EntryDiagnosticReasons
         KoboNoBook => "The annotation belongs to a book that is no longer in the Kobo library.",
         KoboTextless => "The annotation has no text Relego can import, such as a handwritten markup.",
         DateUnreadable => "The date could not be read, so the entry was imported without one.",
+        NotePositionUnreadable => "The note's position could not be read, so it was imported on its own instead of with its passage.",
         _ => "The entry could not be read.",
     };
 }
