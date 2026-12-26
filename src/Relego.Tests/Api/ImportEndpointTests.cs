@@ -346,6 +346,41 @@ public sealed class ImportEndpointTests : IDisposable
         AssertEveryEntryAccountedFor(reimport);
     }
 
+    [Fact]
+    public async Task PostImports_NoteEntryUnreadableOnReimport_KeepsTheStoredNoteOnlyInItsBook()
+    {
+        static string Entry(string book, string header, string body) =>
+            $"{book} (Author)\n- {header}\n\n{body}\n==========\n";
+
+        const string Highlight = "Your Highlight on Location 100-102 | Added on Thursday, January 1, 2026 12:00:00 AM";
+        const string Note = "Your Note on Location 100 | Added on Thursday, January 1, 2026 12:01:00 AM";
+        const string UnreadableNote = "Xyzzy plugh 100 | frobnicate 1 2026";
+
+        using var first = await UploadAsync(
+            Encoding.UTF8.GetBytes(
+                Entry("Kept", Highlight, "A kept passage.") + Entry("Kept", Note, ".prob A kept note.")
+                + Entry("Cleared", Highlight, "A cleared passage.") + Entry("Cleared", Note, ".prob A cleared note.")),
+            "My Clippings.txt");
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        using var second = await UploadAsync(
+            Encoding.UTF8.GetBytes(
+                Entry("Kept", Highlight, "A kept passage.") + Entry("Kept", UnreadableNote, ".prob A kept note.")
+                + Entry("Cleared", Highlight, "A cleared passage.")),
+            "My Clippings.txt");
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        var reimport = await second.Content.ReadFromJsonAsync<ImportResponse>();
+        Assert.Equal(1, reimport!.EntriesSkipped);
+
+        var highlights = await _client.GetFromJsonAsync<HighlightsResponse>("/highlights");
+        var kept = Assert.Single(highlights!.Items, item => item.BookTitle == "Kept");
+        Assert.Equal("A kept note.", kept.Note);
+        Assert.Equal(["prob"], kept.Tags);
+        var cleared = Assert.Single(highlights.Items, item => item.BookTitle == "Cleared");
+        Assert.Null(cleared.Note);
+        Assert.Empty(cleared.Tags);
+    }
+
     private static void AssertEveryEntryAccountedFor(ImportResponse result)
         => Assert.Equal(
             result.EntriesProcessed,

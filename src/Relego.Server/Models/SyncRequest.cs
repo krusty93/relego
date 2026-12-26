@@ -30,6 +30,13 @@ public sealed record SyncBookRequest
     /// Highlights parsed for this book.
     /// </summary>
     public List<SyncHighlightRequest> Highlights { get; set; } = [];
+
+    /// <summary>
+    /// When set, an annotation that arrives without a note keeps the note and markers already
+    /// stored, because the export may hold a note for it that could not be read. A note that does
+    /// arrive still replaces the stored one. Only file imports set it; cloud sync never does.
+    /// </summary>
+    public bool PreserveSourceOwnedFields { get; set; }
 }
 
 /// <summary>
