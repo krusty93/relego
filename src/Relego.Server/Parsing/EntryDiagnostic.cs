@@ -11,13 +11,21 @@ public enum EntryDiagnosticOutcome
 }
 
 /// <summary>
-/// Why one entry of an export was skipped or imported with a caveat. It never carries the book,
-/// the passage or the note, so it is safe to return to the client and to log.
+/// Why one entry of an export was skipped or imported with a caveat. It never carries the passage
+/// or the note. The book it belongs to stays on the server: it decides which stored notes this
+/// import must not clear, and is never returned to the client or logged.
 /// </summary>
 /// <param name="Entry">1-based entry number in the export, or <c>null</c> when the source has no entry order.</param>
 /// <param name="Outcome">Whether the entry was skipped or imported with a caveat.</param>
 /// <param name="Reason">Stable reason code from <see cref="EntryDiagnosticReasons"/>.</param>
-public sealed record EntryDiagnostic(int? Entry, EntryDiagnosticOutcome Outcome, string Reason);
+/// <param name="Title">Title of the book the entry belongs to, or <c>null</c> when it cannot be told.</param>
+/// <param name="Author">Author of that book, or <c>null</c> when the source reports none.</param>
+public sealed record EntryDiagnostic(
+    int? Entry,
+    EntryDiagnosticOutcome Outcome,
+    string Reason,
+    string? Title = null,
+    string? Author = null);
 
 /// <summary>The stable reason codes an import reports, and the guidance shown for each.</summary>
 public static class EntryDiagnosticReasons
@@ -45,6 +53,14 @@ public static class EntryDiagnosticReasons
 
     /// <summary>An entry imported without a date because its date could not be read.</summary>
     public const string DateUnreadable = "date-unreadable";
+
+    /// <summary>
+    /// Whether an entry diagnosed with <paramref name="reason"/> may have been a note this import
+    /// could not read, so the stored notes of its book must not be cleared.
+    /// </summary>
+    /// <param name="reason">Reason code from this class.</param>
+    /// <returns><c>true</c> when the entry's type or note position is unknown.</returns>
+    public static bool MayHideNote(string reason) => reason is MissingMetadata or HeaderUnreadable;
 
     /// <summary>Explains a reason code in terms the reader can act on.</summary>
     /// <param name="reason">Reason code from this class.</param>

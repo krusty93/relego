@@ -128,6 +128,39 @@ public sealed class SyncRepositoryAnnotationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ImportAsync_PreservedBookWithoutNote_KeepsTheStoredNoteAndMarkers()
+    {
+        await ImportAsync(Highlight("First fragment.", ".h1 .c1 .prob My remark.", "Location 100-110"));
+
+        var request = Request(Highlight("First fragment.", null, "Location 100-110"));
+        request.Books[0].PreserveSourceOwnedFields = true;
+        var response = await _repository.ImportAsync(_userId, request);
+
+        Assert.Equal(1, response.DuplicateHighlights);
+        var row = Assert.Single(await ReadAnnotationsAsync());
+        Assert.Equal("My remark.", row.Note);
+        Assert.Equal(1, row.HeadingLevel);
+        Assert.Equal(1, row.StitchLevel);
+        Assert.Equal("prob", row.Tags);
+    }
+
+    [Fact]
+    public async Task ImportAsync_PreservedBookWithNewNote_ReplacesTheStoredNoteAndMarkers()
+    {
+        await ImportAsync(Highlight("First fragment.", ".h1 .c1 .prob My remark.", "Location 100-110"));
+
+        var request = Request(Highlight("First fragment.", "Just a remark.", "Location 100-110"));
+        request.Books[0].PreserveSourceOwnedFields = true;
+        await _repository.ImportAsync(_userId, request);
+
+        var row = Assert.Single(await ReadAnnotationsAsync());
+        Assert.Equal("Just a remark.", row.Note);
+        Assert.Null(row.HeadingLevel);
+        Assert.Null(row.StitchLevel);
+        Assert.Null(row.Tags);
+    }
+
+    [Fact]
     public async Task ImportAsync_NoteMarkers_AreStoredAsVocabulary()
     {
         await ImportAsync(Highlight(
