@@ -38,6 +38,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Infrastructure\Database\quartz-sqlite.sql" />
     <EmbeddedResource Include="Assets\epub-cover.png" />
+    <EmbeddedResource Include="Parsing\Locales\kindle-clippings-locales.json" />
   </ItemGroup>
 
   <ItemGroup>

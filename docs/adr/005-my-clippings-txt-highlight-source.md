@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-03-31
-**Updated:** 2026-11-19 — the `[my note] ` prefix handling was revised by ADR-009; notes are no longer imported as separate prefixed highlights. 2026-12-20 — superseded in part by [ADR-011](011-core-architecture.md): the CLI uploads the file and the server parses it.
+**Updated:** 2026-11-19 — the `[my note] ` prefix handling was revised by ADR-009; notes are no longer imported as separate prefixed highlights. 2026-12-20 — superseded in part by [ADR-011](011-core-architecture.md): the CLI uploads the file and the server parses it. 2026-12-25 — [ADR-012](012-kindle-clippings-locale-table.md) extends parsing to clippings written in any device language.
 
 ## Context
 

@@ -1,0 +1,342 @@
+{
+  "$comment": "Kindle UI strings written into My Clippings.txt headers, one entry per device language. Matching ignores case. Only public facts about the strings are recorded here, never another project's code or test data. See docs/adr/012-kindle-clippings-locale-table.md.",
+  "rangeSeparators": ["-", "–", "—", "~", "～", "t/m"],
+  "positionMarkers": ["No.", "Nr.", "№", "#", ":", "："],
+  "locales": [
+    {
+      "id": "en",
+      "name": "English",
+      "provenance": "device-verified",
+      "sources": [
+        "src/Relego.Tests/Fixtures/kindle-highlights.txt",
+        "https://github.com/Krusty93/relego/issues/536"
+      ],
+      "types": {
+        "highlight": ["Highlight"],
+        "note": ["Note"],
+        "bookmark": ["Bookmark"]
+      },
+      "connectors": ["on", "at"],
+      "positions": {
+        "page": ["page"],
+        "location": ["Location", "Loc."]
+      },
+      "addedOn": ["Added on"],
+      "months": [
+        ["January", "Jan"],
+        ["February", "Feb"],
+        ["March", "Mar"],
+        ["April", "Apr"],
+        ["May"],
+        ["June", "Jun"],
+        ["July", "Jul"],
+        ["August", "Aug"],
+        ["September", "Sept", "Sep"],
+        ["October", "Oct"],
+        ["November", "Nov"],
+        ["December", "Dec"]
+      ],
+      "meridiem": {
+        "am": ["AM", "a.m."],
+        "pm": ["PM", "p.m."]
+      }
+    },
+    {
+      "id": "it",
+      "name": "Italiano",
+      "provenance": "device-verified",
+      "sources": [
+        "https://github.com/Krusty93/relego/issues/536",
+        "https://github.com/KindleTools/kindle-tools-ts"
+      ],
+      "types": {
+        "highlight": ["evidenziazione"],
+        "note": ["nota"],
+        "bookmark": ["segnalibro"]
+      },
+      "connectors": ["alla", "a", "in"],
+      "positions": {
+        "page": ["pagina"],
+        "location": ["posizione", "pos."]
+      },
+      "addedOn": ["Aggiunto in data", "Aggiunto il"],
+      "months": [
+        ["gennaio", "gen"],
+        ["febbraio", "feb"],
+        ["marzo", "mar"],
+        ["aprile", "apr"],
+        ["maggio", "mag"],
+        ["giugno", "giu"],
+        ["luglio", "lug"],
+        ["agosto", "ago"],
+        ["settembre", "set"],
+        ["ottobre", "ott"],
+        ["novembre", "nov"],
+        ["dicembre", "dic"]
+      ]
+    },
+    {
+      "id": "de",
+      "name": "Deutsch",
+      "provenance": "parser-fixture",
+      "sources": [
+        "https://github.com/KindleTools/kindle-tools-ts",
+        "https://github.com/ansgarlichter/ExportKindleClippingsToNotion"
+      ],
+      "types": {
+        "highlight": ["Markierung"],
+        "note": ["Notiz"],
+        "bookmark": ["Lesezeichen"]
+      },
+      "connectors": ["bei", "auf", "an"],
+      "positions": {
+        "page": ["Seite"],
+        "location": ["Position", "Pos."]
+      },
+      "addedOn": ["Hinzugefügt am"],
+      "months": [
+        ["Januar", "Jänner", "Jan"],
+        ["Februar", "Feb"],
+        ["März", "Mär", "Mrz"],
+        ["April", "Apr"],
+        ["Mai"],
+        ["Juni", "Jun"],
+        ["Juli", "Jul"],
+        ["August", "Aug"],
+        ["September", "Sept", "Sep"],
+        ["Oktober", "Okt"],
+        ["November", "Nov"],
+        ["Dezember", "Dez"]
+      ]
+    },
+    {
+      "id": "es",
+      "name": "Español",
+      "provenance": "parser-fixture",
+      "sources": [
+        "https://github.com/KindleTools/kindle-tools-ts",
+        "https://github.com/marinastackllp/readwyn"
+      ],
+      "types": {
+        "highlight": ["subrayado"],
+        "note": ["nota"],
+        "bookmark": ["marcador"]
+      },
+      "connectors": ["en la", "en"],
+      "positions": {
+        "page": ["página"],
+        "location": ["posición"]
+      },
+      "addedOn": ["Añadido el"],
+      "months": [
+        ["enero", "ene"],
+        ["febrero", "feb"],
+        ["marzo", "mar"],
+        ["abril", "abr"],
+        ["mayo", "may"],
+        ["junio", "jun"],
+        ["julio", "jul"],
+        ["agosto", "ago"],
+        ["septiembre", "setiembre", "sept", "sep"],
+        ["octubre", "oct"],
+        ["noviembre", "nov"],
+        ["diciembre", "dic"]
+      ]
+    },
+    {
+      "id": "fr",
+      "name": "Français",
+      "provenance": "parser-fixture",
+      "sources": [
+        "https://github.com/KindleTools/kindle-tools-ts",
+        "https://github.com/marinastackllp/readwyn"
+      ],
+      "types": {
+        "highlight": ["surlignement"],
+        "note": ["note"],
+        "bookmark": ["signet"]
+      },
+      "connectors": ["sur la", "à l'", "à l’", "à la", "à"],
+      "positions": {
+        "page": ["page"],
+        "location": ["emplacement"]
+      },
+      "addedOn": ["Ajouté le"],
+      "months": [
+        ["janvier", "janv"],
+        ["février", "févr"],
+        ["mars"],
+        ["avril", "avr"],
+        ["mai"],
+        ["juin"],
+        ["juillet", "juil"],
+        ["août"],
+        ["septembre", "sept"],
+        ["octobre", "oct"],
+        ["novembre", "nov"],
+        ["décembre", "déc"]
+      ]
+    },
+    {
+      "id": "pt-BR",
+      "name": "Português (Brasil)",
+      "provenance": "parser-fixture",
+      "sources": [
+        "https://github.com/rc2dev/fyodor/blob/b2624c5e142af2d044719b58abfb6e461c774ace/share/docs/input_demo/extract_pt-br.txt",
+        "https://github.com/KindleTools/kindle-tools-ts"
+      ],
+      "types": {
+        "highlight": ["destaque"],
+        "note": ["nota"],
+        "bookmark": ["marcador"]
+      },
+      "connectors": ["na", "no", "ou", "em"],
+      "positions": {
+        "page": ["página"],
+        "location": ["posição"]
+      },
+      "addedOn": ["Adicionado na data", "Adicionado:"],
+      "months": [
+        ["janeiro", "jan"],
+        ["fevereiro", "fev"],
+        ["março", "mar"],
+        ["abril", "abr"],
+        ["maio", "mai"],
+        ["junho", "jun"],
+        ["julho", "jul"],
+        ["agosto", "ago"],
+        ["setembro", "set"],
+        ["outubro", "out"],
+        ["novembro", "nov"],
+        ["dezembro", "dez"]
+      ]
+    },
+    {
+      "id": "nl",
+      "name": "Nederlands",
+      "provenance": "parser-fixture",
+      "sources": [
+        "https://github.com/KindleTools/kindle-tools-ts",
+        "https://github.com/marinastackllp/readwyn"
+      ],
+      "types": {
+        "highlight": ["highlight", "markering"],
+        "note": ["notitie"],
+        "bookmark": ["bladwijzer"]
+      },
+      "connectors": ["op"],
+      "positions": {
+        "page": ["pagina"],
+        "location": ["locatie"]
+      },
+      "addedOn": ["Toegevoegd op"],
+      "months": [
+        ["januari", "jan"],
+        ["februari", "feb"],
+        ["maart", "mrt"],
+        ["april", "apr"],
+        ["mei"],
+        ["juni", "jun"],
+        ["juli", "jul"],
+        ["augustus", "aug"],
+        ["september", "sep"],
+        ["oktober", "okt"],
+        ["november", "nov"],
+        ["december", "dec"]
+      ]
+    },
+    {
+      "id": "ru",
+      "name": "Русский",
+      "provenance": "parser-fixture",
+      "sources": [
+        "https://github.com/KindleTools/kindle-tools-ts",
+        "https://github.com/marinastackllp/readwyn"
+      ],
+      "types": {
+        "highlight": ["выделенный отрывок", "выделение"],
+        "note": ["заметка"],
+        "bookmark": ["закладка"]
+      },
+      "connectors": ["на", "в"],
+      "positions": {
+        "page": ["странице", "страница", "стр."],
+        "location": ["месте", "место"]
+      },
+      "addedOn": ["Добавлено:"],
+      "months": [
+        ["января", "январь", "янв"],
+        ["февраля", "февраль", "фев"],
+        ["марта", "март", "мар"],
+        ["апреля", "апрель", "апр"],
+        ["мая", "май"],
+        ["июня", "июнь", "июн"],
+        ["июля", "июль", "июл"],
+        ["августа", "август", "авг"],
+        ["сентября", "сентябрь", "сен"],
+        ["октября", "октябрь", "окт"],
+        ["ноября", "ноябрь", "ноя"],
+        ["декабря", "декабрь", "дек"]
+      ]
+    },
+    {
+      "id": "ja",
+      "name": "日本語",
+      "provenance": "parser-fixture",
+      "sources": [
+        "https://99nyorituryo.hatenablog.com/entry/2018/03/12/233915",
+        "https://honeshabri.hatenablog.com/entry/quote_from_kindle",
+        "https://github.com/KindleTools/kindle-tools-ts"
+      ],
+      "types": {
+        "highlight": ["ハイライト"],
+        "note": ["メモ"],
+        "bookmark": ["ブックマーク"]
+      },
+      "connectors": ["の"],
+      "positions": {
+        "page": ["{n}ページ"],
+        "location": ["位置"]
+      },
+      "addedOn": ["作成日", "追加日"],
+      "dateMarkers": {
+        "year": ["年"],
+        "month": ["月"],
+        "day": ["日"]
+      },
+      "meridiem": {
+        "am": ["午前"],
+        "pm": ["午後"]
+      }
+    },
+    {
+      "id": "zh-Hans",
+      "name": "简体中文",
+      "provenance": "parser-fixture",
+      "sources": [
+        "https://booksay.25lab.net/guide/my-clippings-txt",
+        "https://github.com/KindleTools/kindle-tools-ts"
+      ],
+      "types": {
+        "highlight": ["标注"],
+        "note": ["笔记"],
+        "bookmark": ["书签"]
+      },
+      "connectors": ["您在", "的"],
+      "positions": {
+        "page": ["第{n}页"],
+        "location": ["位置"]
+      },
+      "addedOn": ["已添加至", "添加于"],
+      "dateMarkers": {
+        "year": ["年"],
+        "month": ["月"],
+        "day": ["日"]
+      },
+      "meridiem": {
+        "am": ["上午"],
+        "pm": ["下午"]
+      }
+    }
+  ]
+}
