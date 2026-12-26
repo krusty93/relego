@@ -74,7 +74,29 @@ The reader follows these rules:
 - **Dates.** The reader takes year, month (name or number), day, time and meridiem using the table's strings, then converts the result with the existing device time zone logic, unchanged. The locale never selects a time zone.
 - **Nothing is dropped silently.** An entry whose header cannot be read is skipped and reported with a reason, such as `header-unreadable` or `unknown-entry-type`. The import fails with 422 only when no entry at all could be read. A book whose export had an unreadable entry keeps its stored notes, because that entry may have been a note.
 
-`provenance` states how each locale is known: `device-verified` strings were seen on a Kindle, `parser-fixture` strings appear in a header line from another project's public test data, and `unverified` strings come from other public sources with no real header line to confirm them. The maintainer adds the list of Kindle UI languages the table must cover later; this ADR decides the mechanism, not the list.
+`provenance` states how each locale is known: `device-verified` strings were seen on a Kindle, `parser-fixture` strings appear in a header line from another project's public test data, and `unverified` strings come from other public sources with no real header line to confirm them.
+
+### Languages covered
+
+The table has a locale for every language in the Kindle language menu, as listed on the maintainer's Kindle on 2026-12-26:
+
+| Kindle menu entry | Locale | Locale provenance |
+|---|---|---|
+| Deutsch | `de` | `parser-fixture` |
+| English (United Kingdom) | `en` | `device-verified` |
+| English (United States) | `en` | `device-verified` |
+| Español | `es` | `parser-fixture` |
+| Français | `fr` | `parser-fixture` |
+| Italiano | `it` | `device-verified` |
+| 日本語 | `ja` | `parser-fixture` |
+| Nederlands | `nl` | `parser-fixture` |
+| Português (Brasil) | `pt-BR` | `parser-fixture` |
+| Русский | `ru` | `parser-fixture` |
+| 简体中文 | `zh-Hans` | `parser-fixture` |
+
+Both English entries write the same header words, so they share `en`. They differ only in the date: English (United States) writes `Monday, March 2, 2026 8:41:00 PM`, while public samples show English (United Kingdom) writing the day first with a 24-hour clock, `Monday, 2 March 2026 20:41:00`. The date reader reads both orders. Every English device file seen so far uses the US order.
+
+A `parser-fixture` locale becomes `device-verified` once a file from a Kindle set to that language confirms its strings. Another Kindle model or firmware may offer a language this menu lacks: its entries are reported as not readable, and supporting it is a table change.
 
 ## Consequences
 
