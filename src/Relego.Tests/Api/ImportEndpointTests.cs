@@ -139,6 +139,9 @@ public sealed class ImportEndpointTests : IDisposable
         Assert.NotNull(result);
         Assert.Equal(1, result.HighlightsParsed);
         Assert.Equal(1, result.NewHighlights);
+        Assert.Equal(1, result.EntriesSkipped);
+        Assert.Equal("empty-annotation", Assert.Single(result.Diagnostics).Reason);
+        AssertEveryEntryAccountedFor(result);
     }
 
     [Fact]
@@ -252,23 +255,102 @@ public sealed class ImportEndpointTests : IDisposable
         Assert.Contains("64 MiB", await rejected.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task PostImports_TextWithNoHighlights_Returns200WithZeroCounts()
+    [Theory]
+    [InlineData("this file has no clipping separators at all")]
+    [InlineData("Book (Author)\n- Xyzzy plugh 12 | frobnicate 3\n\nPassage\n==========\n")]
+    public async Task PostImports_NoEntryCanBeRead_Returns422AndStoresNothing(string export)
     {
-        var response = await UploadAsync(
-            Encoding.UTF8.GetBytes("this file has no clipping separators at all"),
-            "notes.txt");
+        using var response = await UploadAsync(Encoding.UTF8.GetBytes(export), "notes.txt");
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Nothing was imported from 'notes.txt'", problem, StringComparison.Ordinal);
+        Assert.Contains("Kindle", problem, StringComparison.Ordinal);
+        var books = await _client.GetFromJsonAsync<BooksResponse>("/books");
+        Assert.Equal(0, books!.Total);
+    }
+
+    [Fact]
+    public async Task PostImports_BookmarksOnly_IsAcceptedWithEveryEntryIgnored()
+    {
+        var export = """
+            Book (Author)
+            - Your Bookmark on Location 10 | Added on Thursday, January 1, 2026 12:00:00 AM
+
+
+            ==========
+            """;
+
+        using var response = await UploadAsync(Encoding.UTF8.GetBytes(export), "bookmarks.txt");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-
         var result = await response.Content.ReadFromJsonAsync<ImportResponse>();
-        Assert.NotNull(result);
-        Assert.Equal(0, result.BooksParsed);
-        Assert.Equal(0, result.NewHighlights);
-        Assert.Equal(0, result.NewAuthors);
-        Assert.Equal(0, result.NewBooks);
-        Assert.Equal(0, result.DuplicateHighlights);
+        Assert.Equal(1, result!.EntriesProcessed);
+        Assert.Equal(1, result.EntriesIgnored);
+        Assert.Equal(0, result.EntriesSkipped);
+        Assert.Empty(result.Diagnostics);
     }
+
+    [Fact]
+    public async Task PostImports_AccountsForEveryEntryAndGroupsDiagnosticsWithoutContent()
+    {
+        static string Entry(string header, string body = "") =>
+            $"Secret Title (Author)\n- {header}\n\n{body}\n==========\n";
+
+        var export = Encoding.UTF8.GetBytes(
+            Entry("Your Highlight on Location 100-102 | Added on Thursday, January 1, 2026 12:00:00 AM", "Private passage.")
+            + Entry("Your Note on Location 100 | Added on Thursday, January 1, 2026 12:01:00 AM", "Private note.")
+            + Entry("Your Highlight on Location 100-102 | Added on Thursday, January 1, 2026 12:02:00 AM", "Private passage.")
+            + Entry("Your Bookmark on Location 300 | Added on Thursday, January 1, 2026 12:03:00 AM")
+            + Entry("Your Clip on Location 50 | Added on Thursday, January 1, 2026 12:04:00 AM", "Unknown type.")
+            + Entry("Your Clip on Location 60 | Added on Thursday, January 1, 2026 12:05:00 AM", "Unknown type.")
+            + Entry("Your Highlight on Location 500 | Added on 1 January 2026 00:06:00", "Second passage."));
+
+        using var first = await UploadAsync(export, "My Clippings.txt");
+        using var second = await UploadAsync(export, "My Clippings.txt");
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var body = await first.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("Secret Title", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Private", body, StringComparison.Ordinal);
+
+        var result = await first.Content.ReadFromJsonAsync<ImportResponse>();
+        Assert.NotNull(result);
+        Assert.Equal(7, result.EntriesProcessed);
+        Assert.Equal(2, result.NewHighlights);
+        Assert.Equal(1, result.NotesAttached);
+        Assert.Equal(1, result.DuplicatesInFile);
+        Assert.Equal(1, result.EntriesIgnored);
+        Assert.Equal(2, result.EntriesSkipped);
+        Assert.Equal(1, result.Warnings);
+        AssertEveryEntryAccountedFor(result);
+
+        Assert.Collection(
+            result.Diagnostics,
+            skipped =>
+            {
+                Assert.Equal(("skipped", "header-unreadable", 2), (skipped.Outcome, skipped.Reason, skipped.Count));
+                Assert.Equal([5, 6], skipped.Entries);
+                Assert.False(string.IsNullOrWhiteSpace(skipped.Message));
+            },
+            warning =>
+            {
+                Assert.Equal(("warning", "date-unreadable", 1), (warning.Outcome, warning.Reason, warning.Count));
+                Assert.Equal([7], warning.Entries);
+            });
+
+        var reimport = await second.Content.ReadFromJsonAsync<ImportResponse>();
+        Assert.NotNull(reimport);
+        Assert.Equal(0, reimport.NewHighlights);
+        Assert.Equal(2, reimport.DuplicateHighlights);
+        AssertEveryEntryAccountedFor(reimport);
+    }
+
+    private static void AssertEveryEntryAccountedFor(ImportResponse result)
+        => Assert.Equal(
+            result.EntriesProcessed,
+            result.NewHighlights + result.DuplicateHighlights + result.NotesAttached
+                + result.DuplicatesInFile + result.EntriesIgnored + result.EntriesSkipped);
 
     [Fact]
     public async Task PostImports_NoFileAttached_Returns422()

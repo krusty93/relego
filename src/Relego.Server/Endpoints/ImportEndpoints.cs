@@ -110,6 +110,11 @@ public static class ImportEndpoints
                 HighlightsParsed = highlightsParsed,
                 EntriesProcessed = parseResult.TotalEntriesProcessed,
                 DuplicatesInFile = parseResult.DuplicatesRemoved,
+                NotesAttached = parseResult.NotesAttached,
+                EntriesIgnored = parseResult.EntriesIgnored,
+                EntriesSkipped = parseResult.EntriesSkipped,
+                Warnings = parseResult.Warnings,
+                Diagnostics = UploadImportService.SummarizeDiagnostics(parseResult.Diagnostics),
             };
 
             if (parseResult.Books.Count > 0)
@@ -134,7 +139,9 @@ public static class ImportEndpoints
         .WithDescription(
             $"Accepts a Kindle 'My Clippings.txt' or a Kobo 'KoboReader.sqlite' up to {UploadImportService.MaxUploadMiB} MiB as multipart/form-data, " +
             "detects the format from the file's contents, parses it server-side, and stores the result. " +
-            "Highlights that already exist are reported as duplicates rather than re-imported.")
+            "Highlights that already exist are reported as duplicates rather than re-imported. " +
+            "Every entry in the file is accounted for: entries that could not be read are reported by reason, " +
+            "and a file in which no entry can be read is rejected with 422 and nothing is stored.")
         .Accepts<IFormFile>("multipart/form-data")
         .Produces<ImportResponse>(StatusCodes.Status200OK)
         .ProducesValidationProblem(StatusCodes.Status413PayloadTooLarge)

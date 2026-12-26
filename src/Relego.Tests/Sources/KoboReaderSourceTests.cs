@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
+using Relego.Server.Parsing;
 using Relego.Server.Sources;
 using Relego.Tests.Sources.Support;
 
@@ -353,6 +354,36 @@ public sealed class KoboReaderSourceTests : IDisposable
         Assert.Contains("first valid", texts);
         Assert.Contains("second valid", texts);
         Assert.Contains(logger.Entries, e => e.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task ReadAsync_EveryRowHasExactlyOneOutcome()
+    {
+        var db = Track(KoboTestDatabase.Create(
+            books: [new("book-1", "A Book", "Author")],
+            bookmarks:
+            [
+                new("book-1", "passage"),
+                new("book-1", "passage", Annotation: "a thought", Type: "note"),
+                new("book-1", "passage"),
+                new("book-1", null, Type: "dogear"),
+                new("book-1", "deleted", Hidden: "true"),
+                new("book-1", null, Type: "markup"),
+                new("ghost", "orphan"),
+            ]));
+
+        var result = await new KoboReaderSource().ReadAsync(db);
+
+        Assert.Equal(7, result.TotalEntriesProcessed);
+        Assert.Single(Assert.Single(result.Books).Highlights);
+        Assert.Equal(1, result.NotesAttached);
+        Assert.Equal(1, result.DuplicatesRemoved);
+        Assert.Equal(2, result.EntriesIgnored);
+        Assert.Equal(
+            [EntryDiagnosticReasons.KoboNoBook, EntryDiagnosticReasons.KoboTextless],
+            result.Diagnostics.Select(diagnostic => diagnostic.Reason));
+        Assert.All(result.Diagnostics, diagnostic => Assert.Null(diagnostic.Entry));
+        Assert.Equal(2, result.EntriesSkipped);
     }
 
     // ── T020 ──────────────────────────────────────────────────────────────────

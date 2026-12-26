@@ -40,19 +40,21 @@ public static partial class ClippingsParser
         var entries = await SplitEntriesAsync(reader, cancellationToken).ConfigureAwait(false);
         var entryIndex = 0;
         var clippings = new List<RawClipping>();
+        var diagnostics = new List<EntryDiagnostic>();
         sourceTimeZone ??= TimeZoneInfo.Local;
 
         foreach (var entryLines in entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            entryIndex++;
 
+            // A blank clipping holds nothing the reader wrote, so it is not an entry.
             if (entryLines.Count == 0 || entryLines.All(l => string.IsNullOrWhiteSpace(l)))
             {
                 continue;
             }
 
-            var clipping = TryParseEntry(entryLines, entryIndex, logger, sourceTimeZone);
+            entryIndex++;
+            var clipping = TryParseEntry(entryLines, entryIndex, logger, sourceTimeZone, diagnostics);
             if (clipping is not null)
             {
                 clippings.Add(clipping);
@@ -60,7 +62,7 @@ public static partial class ClippingsParser
         }
 
         // Deduplication and grouping are shared across sources via HighlightAggregator.
-        return HighlightAggregator.Aggregate(clippings, entryIndex);
+        return HighlightAggregator.Aggregate(clippings, entryIndex, diagnostics: diagnostics);
     }
 
     private static async Task<List<List<string>>> SplitEntriesAsync(TextReader reader, CancellationToken cancellationToken)
@@ -98,11 +100,13 @@ public static partial class ClippingsParser
         List<string> lines,
         int entryIndex,
         ILogger? logger,
-        TimeZoneInfo sourceTimeZone)
+        TimeZoneInfo sourceTimeZone,
+        List<EntryDiagnostic> diagnostics)
     {
         if (lines.Count < 2)
         {
             logger?.LogWarning("Entry {EntryIndex}: Skipped — fewer than 2 lines", entryIndex);
+            diagnostics.Add(new EntryDiagnostic(entryIndex, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.MissingMetadata));
             return null;
         }
 
@@ -118,6 +122,7 @@ public static partial class ClippingsParser
                 "Entry {EntryIndex}: Skipped — unrecognized metadata line: {Excerpt}",
                 entryIndex,
                 metadataLine.Length > 200 ? metadataLine[..200] : metadataLine);
+            diagnostics.Add(new EntryDiagnostic(entryIndex, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.HeaderUnreadable));
             return null;
         }
 
@@ -128,7 +133,10 @@ public static partial class ClippingsParser
         var isNote = type == "Note";
         var isBookmark = type == "Bookmark";
 
-        DateTimeOffset? addedOn = ParseDate(dateStr, sourceTimeZone);
+        if (!TryParseDate(dateStr, sourceTimeZone, out var addedOn))
+        {
+            diagnostics.Add(new EntryDiagnostic(entryIndex, EntryDiagnosticOutcome.Warning, EntryDiagnosticReasons.DateUnreadable));
+        }
 
         // Extract content: lines after title, metadata, blank line
         var contentStartIndex = lines.Count > 2 && string.IsNullOrWhiteSpace(lines[2]) ? 3 : 2;
@@ -138,21 +146,27 @@ public static partial class ClippingsParser
         // Bookmarks have no text — return with empty text so caller can filter
         if (isBookmark)
         {
-            return new RawClipping(title, author, location, addedOn, Text: string.Empty);
+            return new RawClipping(title, author, location, addedOn, Text: string.Empty, Entry: entryIndex, IsBookmark: true);
         }
 
         // A Kindle note annotates a passage that arrives as a separate clipping at the same
         // position, so the note itself carries no passage.
         if (isNote)
         {
-            return new RawClipping(title, author, location, addedOn, Text: string.Empty, Note: text);
+            return new RawClipping(title, author, location, addedOn, Text: string.Empty, Note: text, Entry: entryIndex);
         }
 
-        return new RawClipping(title, author, location, addedOn, text);
+        return new RawClipping(title, author, location, addedOn, text, Entry: entryIndex);
     }
 
-    private static DateTimeOffset? ParseDate(string date, TimeZoneInfo sourceTimeZone)
+    /// <summary>Reads the date of a clipping in the importing device's time zone.</summary>
+    /// <returns>
+    /// <c>false</c> when the text is not a date; a date that falls in a daylight-saving gap is read
+    /// but has no instant, so it yields <c>true</c> with a <c>null</c> date.
+    /// </returns>
+    private static bool TryParseDate(string date, TimeZoneInfo sourceTimeZone, out DateTimeOffset? addedOn)
     {
+        addedOn = null;
         if (!DateTime.TryParseExact(
                 date,
                 DateFormat,
@@ -160,14 +174,14 @@ public static partial class ClippingsParser
                 DateTimeStyles.None,
                 out var localDateTime))
         {
-            return null;
+            return false;
         }
 
         localDateTime = DateTime.SpecifyKind(localDateTime, DateTimeKind.Unspecified);
-        if (sourceTimeZone.IsInvalidTime(localDateTime))
-            return null;
+        if (!sourceTimeZone.IsInvalidTime(localDateTime))
+            addedOn = new DateTimeOffset(localDateTime, sourceTimeZone.GetUtcOffset(localDateTime));
 
-        return new DateTimeOffset(localDateTime, sourceTimeZone.GetUtcOffset(localDateTime));
+        return true;
     }
 
     private static (string Title, string? Author) ExtractTitleAndAuthor(string titleLine)

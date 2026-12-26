@@ -1,4 +1,5 @@
-﻿using Relego.Server.Models;
+﻿using Relego.Core.Contracts;
+using Relego.Server.Models;
 using Relego.Server.Parsing;
 using Relego.Server.Sources;
 
@@ -52,7 +53,7 @@ public sealed class UploadImportService(IEnumerable<IHighlightSource> sources, I
             try
             {
                 var result = await source.ReadAsync(tempPath, logger, cancellationToken, sourceTimeZone).ConfigureAwait(false);
-                return new UploadImportResult(source.Descriptor, ValidateParsedResult(result, fileName));
+                return new UploadImportResult(source.Descriptor, ValidateParsedResult(result, fileName, source.Descriptor));
             }
             catch (Exception ex) when (ex is InvalidDataException or FormatException)
             {
@@ -67,10 +68,11 @@ public sealed class UploadImportService(IEnumerable<IHighlightSource> sources, I
         }
     }
 
-    private static ParseResult ValidateParsedResult(ParseResult result, string fileName)
+    private static ParseResult ValidateParsedResult(ParseResult result, string fileName, SourceDescriptor source)
     {
         var books = new List<ParsedBook>(result.Books.Count);
         var invalidAnnotations = 0;
+        var diagnostics = new List<EntryDiagnostic>(result.Diagnostics);
 
         foreach (var book in result.Books)
         {
@@ -86,7 +88,14 @@ public sealed class UploadImportService(IEnumerable<IHighlightSource> sources, I
                     var isValid = !string.IsNullOrWhiteSpace(highlight.Text)
                         || !string.IsNullOrWhiteSpace(highlight.Note);
                     if (!isValid)
+                    {
                         invalidAnnotations++;
+                        diagnostics.Add(new EntryDiagnostic(
+                            highlight.Entry,
+                            EntryDiagnosticOutcome.Skipped,
+                            EntryDiagnosticReasons.EmptyAnnotation));
+                    }
+
                     return isValid;
                 })
                 .ToArray();
@@ -101,7 +110,60 @@ public sealed class UploadImportService(IEnumerable<IHighlightSource> sources, I
                 $"'{Path.GetFileName(fileName)}' contains no annotations with text or a note. Remove blank entries and upload it again.");
         }
 
-        return result with { Books = books };
+        var validated = result with
+        {
+            Books = books,
+            Diagnostics = [.. diagnostics.OrderBy(diagnostic => diagnostic.Entry ?? int.MaxValue)],
+        };
+
+        if (validated.TotalEntriesProcessed > 0 && validated.EntriesSkipped >= validated.TotalEntriesProcessed)
+            throw new UploadImportException(NothingRecognizedMessage(validated, fileName, source));
+
+        return validated;
+    }
+
+    private static string NothingRecognizedMessage(ParseResult result, string fileName, SourceDescriptor source)
+    {
+        var commonest = result.Diagnostics
+            .Where(diagnostic => diagnostic.Outcome == EntryDiagnosticOutcome.Skipped)
+            .GroupBy(diagnostic => diagnostic.Reason)
+            .OrderByDescending(group => group.Count())
+            .First()
+            .Key;
+        var entries = result.TotalEntriesProcessed == 1 ? "its only entry" : $"its {result.TotalEntriesProcessed} entries";
+
+        return $"Nothing was imported from '{Path.GetFileName(fileName)}': none of {entries} could be read as "
+            + $"{source.DisplayName} annotations. {EntryDiagnosticReasons.Describe(commonest)} "
+            + "Upload the file exactly as the device wrote it; if it already is, report the device's language at "
+            + "https://github.com/Krusty93/relego/issues so Relego can read it.";
+    }
+
+    /// <summary>
+    /// Groups the diagnostics of a parse by outcome and reason, listing the first entries of each,
+    /// so a response stays small however many entries share a problem.
+    /// </summary>
+    /// <param name="diagnostics">Diagnostics in entry order.</param>
+    /// <returns>One summary per outcome and reason, skipped entries first.</returns>
+    public static List<ImportDiagnostic> SummarizeDiagnostics(IEnumerable<EntryDiagnostic> diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(diagnostics);
+
+        return [.. diagnostics
+            .GroupBy(diagnostic => (diagnostic.Outcome, diagnostic.Reason))
+            .OrderBy(group => group.Key.Outcome)
+            .ThenByDescending(group => group.Count())
+            .ThenBy(group => group.Key.Reason, StringComparer.Ordinal)
+            .Select(group => new ImportDiagnostic
+            {
+                Outcome = group.Key.Outcome == EntryDiagnosticOutcome.Skipped ? "skipped" : "warning",
+                Reason = group.Key.Reason,
+                Message = EntryDiagnosticReasons.Describe(group.Key.Reason),
+                Count = group.Count(),
+                Entries = [.. group
+                    .Where(diagnostic => diagnostic.Entry is not null)
+                    .Select(diagnostic => diagnostic.Entry!.Value)
+                    .Take(ImportDiagnostic.MaxEntriesListed)],
+            })];
     }
 
     /// <summary>Converts a parse result into the shared bulk-import request shape.</summary>
