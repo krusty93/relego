@@ -79,7 +79,7 @@ The reader follows these rules:
 
 ## Consequences
 
-- **New languages are data.** Supporting a language, or a header shape Kindle changes, means editing the table and adding a test case, not writing parsing code. A locale matrix test reads a whole sample file for every locale in the table, so a language added without its sample headers fails the build.
+- **New languages are data.** Supporting a language, or a header shape Kindle changes, means editing the table and adding a test case, not writing parsing code. A locale matrix test reads a whole sample file for every entry of the Kindle language menu and requires a sample for every locale in the table, so a language added without its sample headers fails the build.
 - **Mixed files import.** A library whose device language changed over time imports every readable entry, and the rest are reported per entry.
 - **No host culture dependency.** Parsing gives the same result on a Windows development machine and in the Linux container.
 - **English is unchanged.** Existing English imports keep their raw positions, dates and identity; the oracle tests guard this.
