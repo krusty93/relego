@@ -4,6 +4,7 @@ using Spectre.Console;
 using Spectre.Console.Cli;
 using Spectre.Console.Rendering;
 using Relego.Cli.Import;
+using Relego.Core.Contracts;
 
 namespace Relego.Cli.Commands;
 
@@ -40,7 +41,7 @@ public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<Impo
             ClippingsImportStatus.Cancelled => HandleCancelled(),
             ClippingsImportStatus.FileNotFound or ClippingsImportStatus.ReadFailed or ClippingsImportStatus.UploadFailed
                 or ClippingsImportStatus.Rejected or ClippingsImportStatus.InvalidResponse => HandleFailure(outcome),
-            ClippingsImportStatus.NoHighlightsFound => HandleNoHighlights(),
+            ClippingsImportStatus.NoHighlightsFound => HandleNoHighlights(outcome),
             ClippingsImportStatus.ServerError => HandleConnectivityFailure(outcome),
             ClippingsImportStatus.Succeeded => HandleSuccess(outcome),
             _ => throw new ArgumentOutOfRangeException(nameof(outcome.Status), outcome.Status, null)
@@ -75,9 +76,15 @@ public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<Impo
         return 1;
     }
 
-    private static int HandleNoHighlights()
+    private static int HandleNoHighlights(ClippingsImportOutcome outcome)
     {
-        AnsiConsole.MarkupLine("[yellow]No highlights found in the source file.[/]");
+        var response = outcome.Response;
+        AnsiConsole.MarkupLine(response is { EntriesIgnored: > 0 }
+            ? $"[yellow]No highlights found in the source file.[/] [grey]{Plural(response.EntriesIgnored, "entry", "entries")} with nothing to import, such as bookmarks, ignored.[/]"
+            : "[yellow]No highlights found in the source file.[/]");
+        if (response is not null)
+            DisplayDiagnostics(response);
+
         return 0;
     }
 
@@ -94,20 +101,94 @@ public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<Impo
 
     private static void DisplaySummary(ClippingsImportOutcome outcome)
     {
-        static string Count(int count, string noun) => $"[bold]{count}[/] {noun}{(count == 1 ? "" : "s")}";
+        static string Count(int count, string noun, string? plural = null)
+            => $"[bold]{count}[/] {(count == 1 ? noun : plural ?? noun + "s")}";
 
         var response = outcome.Response!;
-        var rows = new Rows(
+        var rows = new List<IRenderable>
+        {
             new Markup($"[green]✓[/] Detected [bold]{Markup.Escape(response.SourceName)}[/] source"),
-            new Markup($"[green]✓[/] Parsed {Count(response.HighlightsParsed, "highlight")} from {Count(response.BooksParsed, "book")}"),
-            new Markup($"[green]✓[/] {Count(response.NewHighlights, "new highlight")} imported ([grey]{Count(response.DuplicateHighlights, "duplicate")} skipped[/])"),
-            new Markup($"[green]✓[/] {Count(response.NewBooks, "new book")}, {Count(response.NewAuthors, "new author")}"));
+            new Markup($"[green]✓[/] Read {Count(response.EntriesProcessed, "entry", "entries")}: {Count(response.HighlightsParsed, "highlight")} from {Count(response.BooksParsed, "book")}"),
+            new Markup($"[green]✓[/] {Count(response.NewHighlights, "new highlight")} imported ([grey]{response.DuplicateHighlights} already in Relego[/])"),
+        };
+
+        if (response.NotesAttached > 0)
+            rows.Add(new Markup($"[green]✓[/] {Count(response.NotesAttached, "note")} added to the highlight {(response.NotesAttached == 1 ? "it annotates" : "they annotate")}"));
+
+        var setAside = new List<string>();
+        if (response.DuplicatesInFile > 0)
+            setAside.Add($"{Plural(response.DuplicatesInFile, "repeated entry", "repeated entries")} in the file");
+        if (response.EntriesIgnored > 0)
+            setAside.Add($"{Plural(response.EntriesIgnored, "entry", "entries")} with nothing to import, such as bookmarks");
+        if (setAside.Count > 0)
+            rows.Add(new Markup($"[grey]• Ignored {string.Join(" and ", setAside)}[/]"));
+
+        rows.Add(new Markup($"[green]✓[/] {Count(response.NewBooks, "new book")}, {Count(response.NewAuthors, "new author")}"));
+
+        if (response.EntriesSkipped > 0)
+            rows.Add(new Markup($"[yellow]![/] {Plural(response.EntriesSkipped, "entry", "entries")} could not be read and {(response.EntriesSkipped == 1 ? "was" : "were")} skipped"));
 
         AnsiConsole.WriteLine();
-        AnsiConsole.Write(new Panel(rows)
-            .Header("[green]Import Complete[/]")
+        AnsiConsole.Write(new Panel(new Rows(rows))
+            .Header(response.Diagnostics.Count == 0 ? "[green]Import Complete[/]" : "[yellow]Import Complete, with warnings[/]")
             .Border(BoxBorder.Rounded));
+
+        DisplayDiagnostics(response);
     }
+
+    /// <summary>
+    /// Lists what went wrong with skipped entries and entries imported with a caveat, by entry
+    /// number so the reader can find them in the file.
+    /// </summary>
+    private static void DisplayDiagnostics(ImportResponse response, string? sourceName = null)
+    {
+        if (response.Diagnostics.Count == 0)
+            return;
+
+        var prefix = sourceName is null ? string.Empty : $"[bold]{Markup.Escape(sourceName)}[/]: ";
+        AnsiConsole.WriteLine();
+
+        foreach (var outcome in new[] { "skipped", "warning" })
+        {
+            var groups = response.Diagnostics.Where(diagnostic => diagnostic.Outcome == outcome).ToList();
+            if (groups.Count == 0)
+                continue;
+
+            var total = groups.Sum(group => group.Count);
+            AnsiConsole.MarkupLine(outcome == "skipped"
+                ? $"[yellow]{prefix}{Plural(total, "entry", "entries")} could not be read and {(total == 1 ? "was" : "were")} skipped:[/]"
+                : $"[yellow]{prefix}{Plural(total, "entry", "entries")} {(total == 1 ? "was" : "were")} imported with a caveat:[/]");
+
+            foreach (var group in groups)
+                AnsiConsole.MarkupLine($"  [yellow]•[/] {Markup.Escape(group.Message)} [grey]{Markup.Escape(DescribeEntries(group))}[/]");
+        }
+
+        if (response.Diagnostics.Any(diagnostic => UnknownFormatReasons.Contains(diagnostic.Reason)))
+        {
+            AnsiConsole.MarkupLine(
+                "[grey]If the file is exactly as the device wrote it, report the device's language at "
+                + "https://github.com/Krusty93/relego/issues so Relego can read these entries.[/]");
+        }
+    }
+
+    private static readonly HashSet<string> UnknownFormatReasons = new(StringComparer.Ordinal)
+    {
+        "header-unreadable",
+    };
+
+    private static string DescribeEntries(ImportDiagnostic diagnostic)
+    {
+        if (diagnostic.Entries.Count == 0)
+            return $"({Plural(diagnostic.Count, "entry", "entries")})";
+
+        var listed = string.Join(", ", diagnostic.Entries);
+        var label = diagnostic.Entries.Count == 1 ? "Entry" : "Entries";
+        var more = diagnostic.Count - diagnostic.Entries.Count;
+        return more > 0 ? $"({label} {listed} and {more} more)" : $"({label} {listed})";
+    }
+
+    private static string Plural(int count, string singular, string plural)
+        => $"{count} {(count == 1 ? singular : plural)}";
 
     private static int HandleMultiSource(ClippingsImportOutcome outcome)
     {
@@ -120,11 +201,12 @@ public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<Impo
                 case ClippingsImportStatus.Succeeded:
                     rows.Add(new Markup(
                         $"[green]✓[/] [bold]{name}[/]: {source.Response!.HighlightsParsed} parsed, " +
-                        $"[bold]{source.Response.NewHighlights}[/] new ([grey]{source.Response.DuplicateHighlights} duplicates skipped[/])"));
+                        $"[bold]{source.Response.NewHighlights}[/] new ([grey]{source.Response.DuplicateHighlights} already in Relego[/])"
+                        + SkippedSuffix(source.Response)));
                     break;
 
                 case ClippingsImportStatus.NoHighlightsFound:
-                    rows.Add(new Markup($"[yellow]•[/] [bold]{name}[/]: no highlights found"));
+                    rows.Add(new Markup($"[yellow]•[/] [bold]{name}[/]: no highlights found" + SkippedSuffix(source.Response)));
                     break;
 
                 default:
@@ -138,10 +220,18 @@ public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<Impo
             .Header(outcome.SourceOutcomes.All(s => s.IsSuccessful) ? "[green]Import Complete[/]" : "Import results")
             .Border(BoxBorder.Rounded));
 
+        foreach (var source in outcome.SourceOutcomes.Where(source => source.Response is not null))
+            DisplayDiagnostics(source.Response!, source.SourceName ?? source.Response!.SourceName);
+
         // Empty sources are successful only when no source failed; an actual import also
         // makes the run successful even if another source failed.
         var allSucceeded = outcome.SourceOutcomes.All(source => source.IsSuccessful);
         var importedAny = outcome.SourceOutcomes.Any(source => source.Status == ClippingsImportStatus.Succeeded);
         return allSucceeded || importedAny ? 0 : 1;
     }
+
+    private static string SkippedSuffix(ImportResponse? response)
+        => response is { EntriesSkipped: > 0 }
+            ? $", [yellow]{Plural(response.EntriesSkipped, "entry", "entries")} skipped[/]"
+            : string.Empty;
 }

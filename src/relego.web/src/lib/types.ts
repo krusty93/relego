@@ -190,6 +190,20 @@ export interface ImportResponse {
   duplicateHighlights: number;
   newBooks: number;
   newAuthors: number;
+  notesAttached: number;
+  entriesIgnored: number;
+  entriesSkipped: number;
+  warnings: number;
+  diagnostics: ImportDiagnostic[];
+}
+
+/** Entries of an imported file that share one problem, named by entry number only. */
+export interface ImportDiagnostic {
+  outcome: "skipped" | "warning";
+  reason: string;
+  message: string;
+  count: number;
+  entries: number[];
 }
 
 export interface RecapHistoryItem {

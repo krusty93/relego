@@ -35,6 +35,14 @@ The container cannot see your reader unless you mounted it. Check that the `-v`
 flag points at a real host path and that the path you pass to `import` is the
 path *inside* the container. See [Import](/docs/import/).
 
+### Some entries could not be read
+
+The import result lists the entries Relego left out by number, grouped by
+problem; everything else in the file was imported. The usual cause is a Kindle
+set to a language whose clippings Relego does not read yet, or a file edited by
+another tool. See [When some entries cannot be read](/docs/import/#when-some-entries-cannot-be-read)
+for how to find the entries and report them.
+
 ### Highlights I made in the Kindle app are missing
 
 Only highlights made on the device itself are written to `My Clippings.txt`.
