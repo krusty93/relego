@@ -13,7 +13,10 @@ const MAX_BYTES = 64 * 1024 * 1024;
 const ISSUES_URL = "https://github.com/Krusty93/relego/issues";
 
 // Entries in a format Relego does not know yet, usually a reader set to a language it cannot read.
-const UNKNOWN_FORMAT_REASONS = new Set(["header-unreadable"]);
+const UNKNOWN_FORMAT_REASONS = new Set([
+  "header-unreadable",
+  "unknown-entry-type",
+]);
 
 export function ImportPage() {
   const navigate = useNavigate();

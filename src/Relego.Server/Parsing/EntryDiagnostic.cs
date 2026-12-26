@@ -36,6 +36,9 @@ public static class EntryDiagnosticReasons
     /// <summary>A clipping whose header line is in no recognized format.</summary>
     public const string HeaderUnreadable = "header-unreadable";
 
+    /// <summary>A clipping whose header line has a date but names no entry type Relego knows.</summary>
+    public const string UnknownEntryType = "unknown-entry-type";
+
     /// <summary>A highlight with no passage.</summary>
     public const string EmptyHighlight = "empty-highlight";
 
@@ -64,7 +67,7 @@ public static class EntryDiagnosticReasons
     /// <param name="reason">Reason code from this class.</param>
     /// <returns><c>true</c> when the entry's type is unknown or a note could not be placed.</returns>
     public static bool MayHideNote(string reason) =>
-        reason is MissingMetadata or HeaderUnreadable or NotePositionUnreadable;
+        reason is MissingMetadata or HeaderUnreadable or UnknownEntryType or NotePositionUnreadable;
 
     /// <summary>Explains a reason code in terms the reader can act on.</summary>
     /// <param name="reason">Reason code from this class.</param>
@@ -73,6 +76,7 @@ public static class EntryDiagnosticReasons
     {
         MissingMetadata => "The clipping has no header line under the book title.",
         HeaderUnreadable => "The header line under the book title is not in a recognized Kindle format.",
+        UnknownEntryType => "The header line does not say whether the entry is a highlight, a note or a bookmark in a language Relego knows.",
         EmptyHighlight => "The highlight has no text.",
         EmptyNote => "The note has no text.",
         EmptyAnnotation => "The annotation has neither a passage nor a note.",

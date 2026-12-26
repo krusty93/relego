@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using System.Globalization;
+using Microsoft.Extensions.Logging;
 using Relego.Server.Parsing;
 
 namespace Relego.Tests.Parsing;
@@ -621,7 +622,7 @@ public class ClippingsParserTests
     [Fact]
     public async Task ParseAsync_UnrecognizedMetadataType_SkipsEntryAndLogsWarning()
     {
-        // "Clip" is not a known type — regex won't match
+        // "Clip" names no entry type of any Kindle language
         var input = """
             Some Book (Some Author)
             - Your Clip on Location 50 | Added on Thursday, January 1, 2026 12:00:00 AM
@@ -685,7 +686,7 @@ public class ClippingsParserTests
         Assert.Equal(1, result.Warnings);
         Assert.Equal(
             [
-                new EntryDiagnostic(5, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.HeaderUnreadable, "Book", "Author"),
+                new EntryDiagnostic(5, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.UnknownEntryType, "Book", "Author"),
                 new EntryDiagnostic(6, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.EmptyHighlight, "Book", "Author"),
                 new EntryDiagnostic(7, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.MissingMetadata, "Title Only", "Author"),
                 new EntryDiagnostic(8, EntryDiagnosticOutcome.Warning, EntryDiagnosticReasons.DateUnreadable, "Book", "Author"),
@@ -694,6 +695,97 @@ public class ClippingsParserTests
         Assert.Equal(
             result.TotalEntriesProcessed,
             highlights.Count + result.NotesAttached + result.DuplicatesRemoved + result.EntriesIgnored + result.EntriesSkipped);
+    }
+
+    #endregion
+
+    #region #536 — Headers in every device language
+
+    [Fact]
+    public async Task ParseAsync_ItalianDevice_ReadsEveryEntry()
+    {
+        var input = """
+            Libro di Prova (Autore Uno)
+            - La tua evidenziazione a pagina 12 | posizione 100-102 | Aggiunto in data lunedì 2 marzo 2026 20:41:00
+
+            Un passaggio evidenziato.
+            ==========
+            Libro di Prova (Autore Uno)
+            - La tua nota a pagina 12 | posizione 100 | Aggiunto in data lunedì 2 marzo 2026 20:42:00
+
+            .tag una nota qualsiasi
+            ==========
+            Libro di Prova (Autore Uno)
+            -  La tua evidenziazione alla posizione 200-202 | Aggiunto in data martedì 3 marzo 2026 09:15:00
+
+            Un altro passaggio.
+            ==========
+            Libro di Prova (Autore Uno)
+            - Il tuo segnalibro alla posizione 300 | Aggiunto in data mercoledì 4 marzo 2026 10:00:00
+
+
+            ==========
+            """;
+
+        using var reader = new StringReader(input);
+        var result = await ClippingsParser.ParseAsync(reader, sourceTimeZone: TimeZoneInfo.Utc);
+
+        var book = Assert.Single(result.Books);
+        Assert.Equal(("Libro di Prova", "Autore Uno"), (book.Title, book.Author));
+        Assert.Collection(
+            book.Highlights,
+            first =>
+            {
+                Assert.Equal("Un passaggio evidenziato.", first.Text);
+                Assert.Equal("pagina 12 | posizione 100-102", first.Location);
+                Assert.Equal(new DateTimeOffset(2026, 3, 2, 20, 41, 0, TimeSpan.Zero), first.AddedOn);
+                Assert.Equal(".tag una nota qualsiasi", first.Note);
+            },
+            second =>
+            {
+                Assert.Equal("Un altro passaggio.", second.Text);
+                Assert.Equal("posizione 200-202", second.Location);
+                Assert.Null(second.Note);
+            });
+        Assert.Equal(4, result.TotalEntriesProcessed);
+        Assert.Equal(1, result.NotesAttached);
+        Assert.Equal(1, result.EntriesIgnored);
+        Assert.Equal(0, result.EntriesSkipped);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public async Task ParseAsync_HeaderWithoutPosition_ImportsTheEntryWithoutOne()
+    {
+        var input = "Book (Author)\n- Your Highlight | Added on Thursday, January 1, 2026 12:00:00 AM\n\nA passage.\n==========\n"
+            + "Book (Author)\n- Your Note | Added on Thursday, January 1, 2026 12:01:00 AM\n\nA thought.\n==========\n";
+
+        using var reader = new StringReader(input);
+        var result = await ClippingsParser.ParseAsync(reader);
+
+        Assert.Collection(
+            Assert.Single(result.Books).Highlights,
+            passage => Assert.Equal(("A passage.", null, null), (passage.Text, passage.Location, passage.Note)),
+            note => Assert.Equal(("", null, "A thought."), (note.Text, note.Location, note.Note)));
+        Assert.Equal(0, result.EntriesSkipped);
+        Assert.Equal(
+            [new EntryDiagnostic(2, EntryDiagnosticOutcome.Warning, EntryDiagnosticReasons.NotePositionUnreadable, "Book", "Author")],
+            result.Diagnostics);
+    }
+
+    [Fact]
+    public async Task ParseAsync_SeparatorWithSpacesOrByteOrderMark_EndsTheEntry()
+    {
+        var input = "Book (Author)\n- Your Highlight on Location 1 | Added on Thursday, January 1, 2026 12:00:00 AM\n\nFirst.\n"
+            + "  ==========  \n"
+            + "Book (Author)\n- Your Highlight on Location 2 | Added on Thursday, January 1, 2026 12:00:00 AM\n\nSecond.\n"
+            + "\uFEFF==========\n";
+
+        using var reader = new StringReader(input);
+        var result = await ClippingsParser.ParseAsync(reader);
+
+        Assert.Equal(["First.", "Second."], Assert.Single(result.Books).Highlights.Select(highlight => highlight.Text));
+        Assert.Equal(2, result.TotalEntriesProcessed);
     }
 
     #endregion
@@ -793,6 +885,38 @@ public class ClippingsParserTests
         Assert.True(sw.Elapsed.TotalSeconds < 5,
             $"Parsing 10,000 entries took {sw.Elapsed.TotalSeconds:F2}s — exceeded 5s limit.");
         Assert.NotEmpty(result.Books);
+    }
+
+    [Fact]
+    public async Task ParseAsync_TenThousandEntriesInEveryDeviceLanguage_CompletesWithinFiveSeconds()
+    {
+        string[] headers =
+        [
+            "- Your Highlight on page 12 | Location {0}-{1} | Added on Thursday, January 1, 2026 12:00:00 AM",
+            "- La tua evidenziazione a pagina 12 | posizione {0}-{1} | Aggiunto in data lunedì 2 marzo 2026 20:41:00",
+            "- Ihre Markierung bei Position {0}-{1} | Hinzugefügt am Montag, 2. März 2026 20:41:00",
+            "- Ваш выделенный отрывок на странице 12 | место {0}-{1} | Добавлено: понедельник, 2 марта 2026 г. в 20:41:00",
+            "- 12ページ|位置No. {0}-{1}のハイライト |作成日: 2026年3月2日月曜日 20:41:00",
+            "- 您在第 12 页（位置 #{0}-{1}）的标注 | 添加于 2026年3月2日星期一 下午8:41:00",
+        ];
+
+        string Entry(int i) =>
+            $"Book {i % 100} (Author {i % 20})\n"
+            + string.Format(CultureInfo.InvariantCulture, headers[i % headers.Length], i * 2, i * 2 + 5) + "\n\n"
+            + $"Highlight number {i} with some reasonable length text to simulate real data.\n"
+            + "==========\n";
+
+        var input = string.Concat(Enumerable.Range(1, 10_000).Select(Entry));
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        using var reader = new StringReader(input);
+        var result = await ClippingsParser.ParseAsync(reader);
+        sw.Stop();
+
+        Assert.True(sw.Elapsed.TotalSeconds < 5,
+            $"Parsing 10,000 entries took {sw.Elapsed.TotalSeconds:F2}s — exceeded 5s limit.");
+        Assert.Equal(10_000, result.Books.Sum(book => book.Highlights.Count));
+        Assert.Equal(0, result.EntriesSkipped);
     }
 
     #endregion

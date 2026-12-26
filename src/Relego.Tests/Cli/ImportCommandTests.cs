@@ -117,6 +117,22 @@ public sealed class ImportCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task Import_WithUnknownEntryTypes_AsksForTheDeviceLanguage()
+    {
+        var filePath = CreateClippingsFile(SampleClippings);
+        _mockHttp.When(HttpMethod.Post, "http://localhost:5000/imports")
+            .Respond("application/json", """
+                {"sourceName":"Kindle","highlightsParsed":1,"booksParsed":1,"entriesProcessed":2,"newHighlights":1,
+                 "entriesSkipped":1,"diagnostics":[
+                   {"outcome":"skipped","reason":"unknown-entry-type","message":"The entry type is unknown.","count":1,"entries":[2]}]}
+                """);
+
+        Assert.Equal(0, await RunImportCommand(filePath));
+        Assert.Contains("The entry type is unknown. (Entry 2)", Output, StringComparison.Ordinal);
+        Assert.Contains("report the device's language", Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Import_WhenEveryEntryIsRead_ShowsNoWarnings()
     {
         var filePath = CreateClippingsFile(SampleClippings);
