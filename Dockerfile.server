@@ -1,4 +1,4 @@
-FROM ghcr.io/jdx/mise:2026.12.12-debian AS node
+FROM ghcr.io/jdx/mise:2026.12.19-debian@sha256:f6de56e25a9d34c087a78ab53a4832c6aded259fe48a5763d6d9da5771902ee1 AS node
 WORKDIR /
 ENV MISE_CONFIG_DIR=/
 COPY mise.toml ./
