@@ -43,7 +43,7 @@ public readonly record struct SourcePosition
             return default;
 
         var table = KindleLocaleTable.Default;
-        var text = ToAsciiDigits(raw);
+        var text = KindleText.ToAsciiDigits(raw);
         SourcePosition? page = null;
         SourcePosition? location = null;
 
@@ -224,14 +224,12 @@ public readonly record struct SourcePosition
         if (!text.AsSpan(index).StartsWith(word, StringComparison.OrdinalIgnoreCase))
             return false;
 
-        if (IsSpacedLetter(word[0]) && index > 0 && char.IsLetterOrDigit(text[index - 1]))
+        if (KindleText.IsSpacedLetter(word[0]) && index > 0 && char.IsLetterOrDigit(text[index - 1]))
             return false;
 
         var after = index + word.Length;
-        return !(IsSpacedLetter(word[^1]) && after < text.Length && char.IsLetter(text[after]));
+        return !(KindleText.IsSpacedLetter(word[^1]) && after < text.Length && char.IsLetter(text[after]));
     }
-
-    private static bool IsSpacedLetter(char value) => char.IsLetter(value) && value < '\u2E80';
 
     private static int SkipMarkers(KindleLocaleTable table, string text, int index)
     {
@@ -258,24 +256,6 @@ public readonly record struct SourcePosition
         while (index < text.Length && char.IsLetter(text[index]))
             index++;
         return index;
-    }
-
-    /// <summary>Rewrites digits of other scripts, such as Arabic-Indic or full-width, as ASCII.</summary>
-    private static string ToAsciiDigits(string raw)
-    {
-        if (!raw.Any(character => char.IsDigit(character) && !char.IsAsciiDigit(character)))
-            return raw;
-
-        return string.Create(raw.Length, raw, static (span, source) =>
-        {
-            for (var index = 0; index < source.Length; index++)
-            {
-                var character = source[index];
-                span[index] = char.IsDigit(character) && !char.IsAsciiDigit(character)
-                    ? (char)('0' + (int)char.GetNumericValue(character))
-                    : character;
-            }
-        });
     }
 }
 
