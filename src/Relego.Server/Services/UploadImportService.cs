@@ -201,6 +201,8 @@ public sealed class UploadImportService(IEnumerable<IHighlightSource> sources, I
                     AddedOn = highlight.AddedOn,
                     Note = highlight.Note,
                     Position = highlight.Position,
+                    AttachedNotes = [.. (highlight.AttachedNotes ?? [])
+                        .Select(note => new SyncAttachedNote(note.Note, note.Location))],
                 })],
             })],
         };

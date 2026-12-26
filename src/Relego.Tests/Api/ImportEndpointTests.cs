@@ -406,6 +406,34 @@ public sealed class ImportEndpointTests : IDisposable
         Assert.Equal("A kept note.", kept.Note);
     }
 
+    [Fact]
+    public async Task PostImports_NoteStoredAloneEarlier_MovesToItsPassageOnReimport()
+    {
+        static string Entry(string header, string body) =>
+            $"A Book (Author)\n- {header}\n\n{body}\n==========\n";
+
+        var note = Entry("Your Note on Location 102 | Added on Thursday, January 1, 2026 12:01:00 AM", ".prob A remark.");
+
+        using var first = await UploadAsync(Encoding.UTF8.GetBytes(note), "My Clippings.txt");
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        using var second = await UploadAsync(
+            Encoding.UTF8.GetBytes(
+                Entry("Your Highlight on Location 100-102 | Added on Thursday, January 1, 2026 12:00:00 AM", "The passage.")
+                + note),
+            "My Clippings.txt");
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        var result = await second.Content.ReadFromJsonAsync<ImportResponse>();
+        Assert.Equal(1, result!.NotesAttached);
+        Assert.Equal(1, result.NotesReattached);
+        AssertEveryEntryAccountedFor(result);
+
+        var highlights = await _client.GetFromJsonAsync<HighlightsResponse>("/highlights");
+        var annotation = Assert.Single(highlights!.Items);
+        Assert.Equal("The passage.", annotation.Text);
+        Assert.Equal("A remark.", annotation.Note);
+    }
+
     private static void AssertEveryEntryAccountedFor(ImportResponse result)
         => Assert.Equal(
             result.EntriesProcessed,

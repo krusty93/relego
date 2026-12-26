@@ -24,4 +24,9 @@ public sealed record SyncResponse
     /// Number of new author records created during sync.
     /// </summary>
     public int NewAuthors { get; set; }
+
+    /// <summary>
+    /// Number of notes an earlier file import stored on their own that now sit on their passage.
+    /// </summary>
+    public int NotesReattached { get; set; }
 }

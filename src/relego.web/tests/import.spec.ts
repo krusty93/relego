@@ -30,6 +30,7 @@ test("entries the server could not read are named by number with a way to report
         newBooks: 1,
         newAuthors: 1,
         notesAttached: 1,
+        notesReattached: 1,
         entriesIgnored: 2,
         entriesSkipped: 25,
         warnings: 0,
@@ -61,6 +62,9 @@ test("entries the server could not read are named by number with a way to report
   ).toHaveAttribute("href", "https://github.com/Krusty93/relego/issues");
   await expect(panel.locator(".dl")).toContainText("Could not be read");
   await expect(panel.locator(".dl")).toContainText("Notes added to highlights");
+  await expect(panel.locator(".dl")).toContainText(
+    "Notes from earlier imports moved to their highlights",
+  );
   await expect(page.locator(".toast")).toContainText(
     "Added 2 highlights. 25 entries could not be read.",
   );

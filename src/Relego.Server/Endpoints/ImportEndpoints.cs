@@ -128,6 +128,7 @@ public static class ImportEndpoints
                 response.DuplicateHighlights = syncResponse.DuplicateHighlights;
                 response.NewBooks = syncResponse.NewBooks;
                 response.NewAuthors = syncResponse.NewAuthors;
+                response.NotesReattached = syncResponse.NotesReattached;
             }
 
             return Results.Ok(response);

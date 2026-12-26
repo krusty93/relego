@@ -258,6 +258,11 @@ internal static class HighlightAggregator
             ? null
             : _notes.OrderBy(note => note.AddedOn is not null).ThenBy(note => note.AddedOn).Last();
 
+        /// <summary>The group's notes as the export wrote them, for the passage that took them.</summary>
+        /// <returns>Every note in the group with its location.</returns>
+        public IReadOnlyList<AttachedNote> AttachedNotes() =>
+            [.. _notes.Select(note => new AttachedNote(note.Note!, note.Location!))];
+
         /// <summary>Whether <see cref="LatestNote"/> was attached to a passage by position.</summary>
         public bool NoteAttached { get; set; }
 
@@ -300,7 +305,8 @@ internal static class HighlightAggregator
             foreach (var passage in _passages)
             {
                 var clip = passage.Clip;
-                highlights.Add(new ParsedHighlight(clip.Text, clip.Location, clip.AddedOn, passage.Note, clip.Location, clip.Entry));
+                highlights.Add(new ParsedHighlight(
+                    clip.Text, clip.Location, clip.AddedOn, passage.Note, clip.Location, clip.Entry, passage.NoteGroup?.AttachedNotes()));
             }
 
             if (_notes.Count == 0)

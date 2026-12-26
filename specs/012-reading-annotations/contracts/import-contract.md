@@ -99,5 +99,8 @@ error code is introduced by this feature.
 - A source file is opened read-only and is never modified, moved or deleted (FR-002, ADR-008).
 - `weight` defaults to 3, `excluded` to 0, `delivery_count` to 0 on insert and is never reset by an
   update.
-- Nothing is deleted by an import, ever.
+- Nothing is deleted by an import, with one exception (amended by issue #536): when a note now
+  attaches to its passage, the note-only annotation an earlier file import made of that same note
+  (same book, same stored note, same raw position, no cloud-sync reference) is removed, and
+  `notesReattached` counts it. Its weight, exclusion and delivery count are not carried over.
 - `POST /imports` keeps its multipart shape, its `source` detection and its status codes.

@@ -65,4 +65,16 @@ public sealed record SyncHighlightRequest
     /// <c>null</c> when the source reports none.
     /// </summary>
     public string? Position { get; set; }
+
+    /// <summary>
+    /// The note entries the export attached to this passage by position. An earlier import that
+    /// could not attach them stored each as an annotation of its own; storage removes those. Only
+    /// file imports set it; cloud sync never does.
+    /// </summary>
+    public List<SyncAttachedNote> AttachedNotes { get; set; } = [];
 }
+
+/// <summary>A note entry attached to a passage, as the export wrote it.</summary>
+/// <param name="Note">Note text with its markers intact.</param>
+/// <param name="Position">The note's position as written in the export.</param>
+public sealed record SyncAttachedNote(string Note, string Position);
