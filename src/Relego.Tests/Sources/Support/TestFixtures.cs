@@ -13,6 +13,12 @@ internal static class TestFixtures
     public static string KindleFixturePath() => Resolve("kindle-highlights.txt");
 
     /// <summary>
+    /// The four-entry export from issue #536, in the header format of a Kindle set to Italian: a
+    /// highlight, a note inside it, a highlight by location alone after a double space, and a bookmark.
+    /// </summary>
+    public static string KindleItalianFixturePath() => Resolve("kindle-italian-clippings.txt");
+
+    /// <summary>
     /// Clippings that exercise the whole annotation vocabulary (headings, tags, a stitched
     /// passage). Also imported by the web end-to-end suite, which locates it by relative path.
     /// </summary>

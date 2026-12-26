@@ -1,0 +1,17 @@
+Libro di Prova (Autore Uno)
+- La tua evidenziazione a pagina 12 | posizione 100-102 | Aggiunto in data lunedì 2 marzo 2026 20:41:00
+
+Un passaggio evidenziato.
+==========
+Libro di Prova (Autore Uno)
+- La tua nota a pagina 12 | posizione 100 | Aggiunto in data lunedì 2 marzo 2026 20:42:00
+
+.tag una nota qualsiasi
+==========
+Libro di Prova (Autore Uno)
+-  La tua evidenziazione alla posizione 200-202 | Aggiunto in data martedì 3 marzo 2026 09:15:00
+
+Un altro passaggio.
+==========
+Libro di Prova (Autore Uno)
+- Il tuo segnalibro alla posizione 300 | Aggiunto in data mercoledì 4 marzo 2026 10:00:00

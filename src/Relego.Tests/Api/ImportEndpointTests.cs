@@ -438,6 +438,51 @@ public sealed class ImportEndpointTests : IDisposable
         Assert.Equal("A remark.", annotation.Note);
     }
 
+    [Fact]
+    public async Task PostImports_ItalianDeviceFile_StoresEveryPassageAndRecognizesThemOnReimport()
+    {
+        var export = File.ReadAllBytes(TestFixtures.KindleItalianFixturePath());
+
+        using var first = await UploadAsync(export, "My Clippings.txt");
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var result = await first.Content.ReadFromJsonAsync<ImportResponse>();
+        Assert.NotNull(result);
+        Assert.Equal("kindle", result.Source);
+        Assert.Equal((1, 1), (result.BooksParsed, result.NewBooks));
+        Assert.Equal(4, result.EntriesProcessed);
+        Assert.Equal(2, result.NewHighlights);
+        Assert.Equal(1, result.NotesAttached);
+        Assert.Equal(1, result.EntriesIgnored);
+        Assert.Equal(0, result.EntriesSkipped);
+        Assert.Empty(result.Diagnostics);
+        AssertEveryEntryAccountedFor(result);
+
+        var highlights = await _client.GetFromJsonAsync<HighlightsResponse>("/highlights");
+        Assert.Equal(2, highlights!.Items.Count);
+        Assert.All(highlights.Items, item =>
+        {
+            Assert.Equal(("Libro di Prova", "Autore Uno"), (item.BookTitle, item.AuthorName));
+            Assert.NotNull(item.AddedOn);
+        });
+        var annotated = Assert.Single(highlights.Items, item => item.Text == "Un passaggio evidenziato.");
+        Assert.Equal("pagina 12 | posizione 100-102", annotated.Position);
+        Assert.Equal("una nota qualsiasi", annotated.Note);
+        Assert.Equal(["tag"], annotated.Tags);
+        var plain = Assert.Single(highlights.Items, item => item.Text == "Un altro passaggio.");
+        Assert.Equal("posizione 200-202", plain.Position);
+        Assert.Null(plain.Note);
+
+        using var second = await UploadAsync(export, "My Clippings.txt");
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        var reimport = await second.Content.ReadFromJsonAsync<ImportResponse>();
+        Assert.NotNull(reimport);
+        Assert.Equal((0, 2), (reimport.NewHighlights, reimport.DuplicateHighlights));
+        Assert.Equal(0, reimport.EntriesSkipped);
+        AssertEveryEntryAccountedFor(reimport);
+        var afterReimport = await _client.GetFromJsonAsync<HighlightsResponse>("/highlights");
+        Assert.Equal(2, afterReimport!.Total);
+    }
+
     private static void AssertEveryEntryAccountedFor(ImportResponse result)
         => Assert.Equal(
             result.EntriesProcessed,
