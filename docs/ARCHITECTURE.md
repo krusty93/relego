@@ -87,6 +87,8 @@ The CLI and web UI use the same server-side readers. The server selects a regist
 
 `HighlightAggregator` matches notes to passages by book and position and removes duplicates within each file. File imports and cloud sync both use `SyncRepository.ImportAsync` to save annotations.
 
+Every entry a reader reads has exactly one outcome: stored as new, matched to an existing annotation, attached as a note, dropped as a duplicate within the file, ignored (bookmarks, Kobo dog-ears and hidden rows) or skipped. The import summary reports each count, so the counts always add up to the entries read. Skipped entries and entries imported with a caveat (such as an unreadable date) are returned as diagnostics grouped by reason code. Each group lists entry numbers only, never titles, passages or notes. A file with entries but none readable is rejected with `422` and nothing is stored.
+
 #### REST API layer (`Relego.Server/`)
 
 The server currently exposes the MVP storage API as ASP.NET Minimal APIs.

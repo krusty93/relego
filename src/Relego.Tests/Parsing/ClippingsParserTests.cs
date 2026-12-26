@@ -652,6 +652,52 @@ public class ClippingsParserTests
 
     #endregion
 
+    #region #536 — Every entry has exactly one outcome
+
+    [Fact]
+    public async Task ParseAsync_EveryEntryHasExactlyOneOutcome()
+    {
+        static string Entry(string header, string body = "") =>
+            $"Book (Author)\n- {header}\n\n{body}\n==========\n";
+
+        var input = Entry("Your Highlight on Location 100-102 | Added on Thursday, January 1, 2026 12:00:00 AM", "Passage one.")
+            + Entry("Your Note on Location 100 | Added on Thursday, January 1, 2026 12:01:00 AM", "A thought.")
+            + Entry("Your Highlight on Location 100-102 | Added on Thursday, January 1, 2026 12:02:00 AM", "Passage one.")
+            + "   \n==========\n"
+            + Entry("Your Bookmark on Location 300 | Added on Thursday, January 1, 2026 12:03:00 AM")
+            + Entry("Your Clip on Location 50 | Added on Thursday, January 1, 2026 12:04:00 AM", "Unknown type.")
+            + Entry("Your Highlight on Location 400 | Added on Thursday, January 1, 2026 12:05:00 AM")
+            + "Title Only (Author)\n==========\n"
+            + Entry("Your Highlight on Location 500 | Added on 1 January 2026 00:06:00", "Passage two.");
+
+        using var reader = new StringReader(input);
+        var result = await ClippingsParser.ParseAsync(reader, sourceTimeZone: TimeZoneInfo.Utc);
+
+        var highlights = Assert.Single(result.Books).Highlights;
+        Assert.Equal(8, result.TotalEntriesProcessed);
+        Assert.Equal([1, 8], highlights.Select(highlight => highlight.Entry));
+        Assert.Equal("A thought.", highlights[0].Note);
+        Assert.Null(highlights[1].AddedOn);
+        Assert.Equal(1, result.NotesAttached);
+        Assert.Equal(1, result.DuplicatesRemoved);
+        Assert.Equal(1, result.EntriesIgnored);
+        Assert.Equal(3, result.EntriesSkipped);
+        Assert.Equal(1, result.Warnings);
+        Assert.Equal(
+            [
+                new EntryDiagnostic(5, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.HeaderUnreadable),
+                new EntryDiagnostic(6, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.EmptyHighlight),
+                new EntryDiagnostic(7, EntryDiagnosticOutcome.Skipped, EntryDiagnosticReasons.MissingMetadata),
+                new EntryDiagnostic(8, EntryDiagnosticOutcome.Warning, EntryDiagnosticReasons.DateUnreadable),
+            ],
+            result.Diagnostics);
+        Assert.Equal(
+            result.TotalEntriesProcessed,
+            highlights.Count + result.NotesAttached + result.DuplicatesRemoved + result.EntriesIgnored + result.EntriesSkipped);
+    }
+
+    #endregion
+
     #region T041 — Edge cases: BOM, Unicode, special characters
 
     [Fact]
