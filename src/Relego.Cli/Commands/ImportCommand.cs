@@ -179,6 +179,7 @@ public sealed class ImportCommand(ClippingsImportWorkflow workflow, ILogger<Impo
     private static readonly HashSet<string> UnknownFormatReasons = new(StringComparer.Ordinal)
     {
         "header-unreadable",
+        "unknown-entry-type",
     };
 
     private static string DescribeEntries(ImportDiagnostic diagnostic)
