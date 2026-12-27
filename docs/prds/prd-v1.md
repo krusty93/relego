@@ -36,7 +36,7 @@ The roadmap explicitly does **not** set out to win a connector-count war, to mat
 
 - **Feature completeness.** V1 is complete only when every requirement in this document is present. The iteration is the complete initial proposition rather than a partial slice.
 
-- **Portability.** A user can leave a paid competitor by importing its comma-separated export without an account connection or API token, and can re-import Relego's own portable exports without documented field loss or duplicates.
+- **Portability.** A user can leave a paid competitor by importing its comma-separated export without an account connection or API token, including its articles, tweets, podcasts, and supplementals rather than only its books, and can re-import Relego's own portable exports without documented field loss or duplicates.
 - **Honest disclosure.** Public copy and documentation state shipped, planned, and externally constrained capabilities, and never assert blanket privacy claims or unverified figures.
 
 No numeric targets (deadlines, budgets, conversion, or retention metrics) were agreed in the roadmap.
@@ -84,6 +84,9 @@ Requirements are identified as `FR-XX` (functional) and `NFR-XX` (non-functional
 - **FR-07** — Optional Recaps (Must)
 - **FR-08** — Extension Contracts (Must)
 - **FR-09** — Product Site and Documentation Refresh (Must)
+- **FR-10** — Content Types Beyond Books (Must)
+
+FR-10 is a prerequisite of FR-03: the competitor's exports carry articles, tweets, podcasts, and supplementals alongside books, so Relego must model those content types before it can import or export them without loss.
 
 #### FR-01 — Kindle Background Synchronization
 
@@ -128,12 +131,14 @@ Requirements are identified as `FR-XX` (functional) and `NFR-XX` (non-functional
 
 **Requirement.** A user can migrate highlights in from and out to documented file formats without losing documented fields or creating duplicates.
 
+**Depends on:** FR-10. Imports and exports cover every content type FR-10 introduces, not only books.
+
 **Acceptance criteria:**
 
 - Import the leading competitor's comma-separated export without requiring an account connection or an API token, so a user can leave the paid service and keep their highlights.
 - A generic comma-separated import uses an explicit schema or column mapping rather than guessing arbitrary column names.
 - A documented Markdown convention is accepted, with its metadata and annotation boundaries defined. Compatibility with every Markdown dialect is not claimed.
-- Supported fields survive import: text, notes, book and author, headings, locations, tags, source identifiers, and dates. The compatibility matrix must state which fields a given format actually carries.
+- Supported fields survive import: text, notes, source title and author, content type, source URLs, headings, locations and their position kind, tags, source identifiers, and dates. The compatibility matrix must state which fields a given format actually carries.
 - Import reports added, duplicate, rejected, and unsupported records instead of failing silently.
 - Relego's own portable exports can be re-imported without losing documented fields or creating duplicates.
 - Credentials and private tokens are never included in exports.
@@ -160,11 +165,11 @@ Requirements are identified as `FR-XX` (functional) and `NFR-XX` (non-functional
 
 **Priority:** Must
 
-**Requirement.** The library is organized with flat tags and collections, and is searchable and filterable by book, author, chapter, tag, and collection.
+**Requirement.** The library is organized with flat tags and collections, and is searchable and filterable by source document, content type, author, chapter, tag, and collection.
 
 **Acceptance criteria:**
 
-- The baseline is tags, collections, full-text search, and filtering by book, author, chapter, tag, and collection.
+- The baseline is tags, collections, full-text search, and filtering by source document, content type (FR-10), author, chapter, tag, and collection.
 - Collections are required in this iteration, not deferred; tags alone are not the organization model.
 - Tags are flat and reusable; nested taxonomies and automatic AI classification are not part of this iteration.
 - Records without book or chapter metadata remain discoverable.
@@ -180,7 +185,7 @@ Requirements are identified as `FR-XX` (functional) and `NFR-XX` (non-functional
 **Acceptance criteria:**
 
 - Copy the established competitor's behavior rather than designing new semantics.
-- After authorization, Relego provisions its own database and page structure in the selected workspace, with filtered views, and one page per source document.
+- After authorization, Relego provisions its own database and page structure in the selected workspace, with filtered views, and one page per source document of any content type (FR-10), with the content type exposed so views can filter by it.
 - Initial export continues in the backend after the browser is closed, as long as Relego is running.
 - Export runs automatically on a schedule and can also be started immediately on demand. The scheduling interval must be stated explicitly; the competitor's documentation describes it inconsistently, so its wording is not treated as a precise contract.
 - Notion is the only dedicated knowledge-management connector in this iteration.
@@ -202,6 +207,7 @@ Requirements are identified as `FR-XX` (functional) and `NFR-XX` (non-functional
 
 - Keep scheduled and on-demand delivery to the reading device and to an inbox, configured individually or together, including recap size, exclusions, weights, delivery outcomes, and history.
 - Recaps remain optional. Review is not a prerequisite for importing, organizing, or exporting.
+- Highlights from every content type (FR-10) are eligible for recaps, and exclusions and weights apply to them as they do to books.
 - Requesting delivery without the required configuration returns an actionable error without blocking library operations.
 - Provider failures and retries must not record a delivery as successful.
 - The existing weighted resurfacing must not be described as adaptive review scheduling, and sending a recap is not evidence that it was read or remembered.
@@ -233,6 +239,26 @@ Requirements are identified as `FR-XX` (functional) and `NFR-XX` (non-functional
 - Distinguish clearly between shipped, planned, and externally constrained capabilities.
 - State browser and session requirements, self-hosting prerequisites, optional provider fees, and privacy boundaries honestly.
 - Avoid blanket privacy claims that no data leaves the deployment, and avoid inventing usage figures, testimonials, competitor limitations, or learning outcomes.
+
+#### FR-10 — Content Types Beyond Books
+
+**Priority:** Must
+
+**Requirement.** The library holds highlights from books, articles, tweets, podcasts, and supplementals as first-class source documents, so content the competitor's exports carry is stored, organized, exported, and recapped without being forced into a book.
+
+**Acceptance criteria:**
+
+- Every source document has exactly one content type: book, article, tweet, podcast, or supplemental. These match the competitor's categories so a migrated library keeps the meaning it had before; supplementals are the competitor-generated documents its exports include alongside the user's own.
+- Content type is source-reported. An imported record's type comes from the data it was imported with and is never guessed from its title, author, or text; a record whose source does not report one keeps the documented default instead of an invented type.
+- Existing records imported by the earlier release remain books, keep their identity, and keep working; adopting content types must not reinterpret, duplicate, or reset them.
+- Source documents keep the metadata their type needs where the source provides it: title, author, source URL, and a per-highlight URL (such as a single tweet or podcast clip). Missing metadata stays unknown; a document without a title or author stays importable and is never rejected for lacking book-shaped metadata.
+- Highlight positions are typed. Alongside Kindle location and page, Relego stores the position kinds the competitor uses for non-book content: reading order, character offset, a time offset into a recording, and no position. Positions are presented in the form their kind implies (a podcast clip shows its timestamp, not a location) and order highlights within their document.
+- Duplicate detection works for every content type and keeps already-imported records stable, so re-importing the same file or a mixed export never duplicates a highlight.
+- Content type is visible in the library and filterable (FR-05), and is carried by imports and exports (FR-03) and Notion export (FR-06).
+- Organization, recaps, exclusions, and weights treat every content type the same way as books (FR-05, FR-07). Chapters and heading annotations (FR-02) apply wherever a document's highlights carry heading markers, without assuming every content type has chapters.
+- Local device imports keep producing books; this requirement does not add a new capture surface. Background synchronization (FR-01) and messaging capture (FR-04) assign a content type only when their source reports one.
+
+**Excluded.** Fetching, storing, or rendering the full content of articles, tweets, podcasts, or videos; Relego stores highlights and their metadata, not a reading or listening application. The competitor's reading-application document kinds (for example emails, RSS items, PDFs, and videos saved for later reading) are not content types in this iteration.
 
 ## Non-Functional Requirements
 
@@ -279,7 +305,7 @@ flowchart LR
     end
     subgraph Relego
         IMP[Import and dedup]
-        LIB[Library: highlights, notes, chapters, tags, collections]
+        LIB[Library: books, articles, tweets, podcasts, supplementals, with highlights, notes, chapters, tags, collections]
         ORG[Search and filtering]
         EXP[One-way export]
         REC[Optional recap selection]
@@ -305,7 +331,7 @@ flowchart LR
 
 - **Amazon / Kindle.** Background synchronization rides the user's authenticated Kindle session; no stored Amazon credentials or sessions on the server, no headless login, no CAPTCHA or MFA bypass. Cloud coverage versus locally sideloaded documents, and publisher export limits that can truncate highlights, are disclosed.
 - **Local devices.** Kindle `My Clippings.txt` and Kobo `.kobo/KoboReader.sqlite` remain the reliable import paths; importing must not modify device data.
-- **File formats.** The leading competitor's comma-separated export and a documented Markdown convention are import sources; Markdown and comma-separated are export formats.
+- **File formats.** The leading competitor's comma-separated export and a documented Markdown convention are import sources; Markdown and comma-separated are export formats. These exports mix books with articles, tweets, podcasts, and supplementals, so they depend on the content types of FR-10.
 - **Messaging.** WhatsApp and Telegram use the platforms' supported APIs; only authorized senders or routes may write, and provider prerequisites and fees are documented.
 - **Notion.** One-way export that provisions its own database and page structure, with filtered views and one page per source document.
 - **Recap delivery.** Amazon Send-to-Kindle and/or inbox email, using the existing capability.
@@ -321,3 +347,4 @@ flowchart LR
 - Before implementing a destination, verify that a supported API or local integration contract exists. If it does not, raise the blocker for an explicit product decision rather than scraping or silently dropping the requirement.
 - The managed-service compatibility constraints (ownership boundaries, configurable secrets, replaceable storage and integration interfaces, no single-global-user assumption) are architectural requirements, not future features.
 - Legacy records keep working; flattened legacy notes are only migrated under an explicit, documented migration rule.
+- Content types (FR-10) are implemented before the file migration of FR-03. Records imported before content types exist become books without changing their identity.
