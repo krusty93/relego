@@ -93,6 +93,9 @@ For Kobo, mount the device root and import `.kobo/KoboReader.sqlite`.
 | `relego status` | None | Shows server health, library totals, delivery configuration, and the next recap |
 | `relego --version` | None | Prints the CLI version |
 
+On reimport, `relego import` reports any standalone notes it moved onto their
+highlights.
+
 Import uploads time out after 300 seconds by default. Set `RELEGO_IMPORT_UPLOAD_TIMEOUT_SECONDS` to a positive
 number of seconds to change this limit.
 

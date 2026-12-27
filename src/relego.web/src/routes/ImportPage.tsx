@@ -208,6 +208,12 @@ export function ImportPage() {
                 <dd>{formatCount(result.notesAttached)}</dd>
               </>
             ) : null}
+            {result.notesReattached > 0 ? (
+              <>
+                <dt>Notes from earlier imports moved to their highlights</dt>
+                <dd>{formatCount(result.notesReattached)}</dd>
+              </>
+            ) : null}
             {result.duplicatesInFile > 0 ? (
               <>
                 <dt>Repeated in the file</dt>
