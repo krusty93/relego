@@ -99,16 +99,6 @@ public sealed record KindleLocale
     /// <summary>The language's name as the device shows it.</summary>
     public required string Name { get; init; }
 
-    /// <summary>
-    /// How the strings are known: <c>device-verified</c> (seen in a file a device wrote),
-    /// <c>parser-fixture</c> (in a header line from another project's public test data) or
-    /// <c>unverified</c> (other public sources only).
-    /// </summary>
-    public required string Provenance { get; init; }
-
-    /// <summary>Public references for the strings.</summary>
-    public IReadOnlyList<string> Sources { get; init; } = [];
-
     /// <summary>The words that name each entry type.</summary>
     public required KindleLocaleTypes Types { get; init; }
 
