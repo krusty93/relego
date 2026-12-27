@@ -99,13 +99,6 @@ Notebook, use your Kindle over USB:
 
 ![Relego's web interface open to the Import page, showing the Kindle and Kobo file upload area.](/images/docs/relego-web-import.webp)
 
-Relego reads `My Clippings.txt` from a Kindle set to any of these languages:
-English (United Kingdom and United States), Italian, German, Spanish, French,
-Brazilian Portuguese, Dutch, Russian, Japanese and Simplified Chinese. A file
-can mix languages, for example if you changed your Kindle's language. For help
-finding or reporting unreadable entries, see
-[Troubleshooting](/docs/reference/troubleshooting/#some-entries-could-not-be-read).
-
 ### Kobo
 
 Importing from Kobo requires USB connection:
