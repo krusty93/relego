@@ -45,19 +45,17 @@ Parsers such as calibre plugins already read many languages. They are GPL-licens
 
 ### 4. A table of Kindle UI strings driving one header reader
 
-Keep each language's strings as data and read every header with one structural reader that looks them up. A new language becomes a data change plus a test, and nothing depends on the host's culture data. The cost is a table that must be curated with its sources, and a reader more complex than one regex.
+Keep each language's strings as data and read every header with one structural reader that looks them up. A new language becomes a data change plus a test, and nothing depends on the host's culture data. The cost is a table that must be curated and tested, and a reader more complex than one regex.
 
 ## Decision
 
 Adopt **option 4**. The table is the JSON resource `src/Relego.Server/Parsing/Locales/kindle-clippings-locales.json`, embedded in the server.
 
-Each locale entry records:
+The embedded locale table contains only strings needed by the parser:
 
 | Field | Content |
 |---|---|
 | `id`, `name` | Locale identifier and display name |
-| `provenance` | `device-verified`, `parser-fixture` or `unverified` |
-| `sources` | Public references for the strings |
 | Type keywords | One list each for highlight, note and bookmark. Keywords rather than full phrases, so `Tu subrayado` and `Mi subrayado` both match |
 | Connectors | Words joining type and position: `on`, `at`, `a`, `alla`, `sur la`, `の`… |
 | Position kinds | Page and location, as prefix keywords or `{n}` patterns for suffix and circumfix forms (`第{n}页`, `{n}ページ`) |
@@ -75,29 +73,39 @@ The reader follows these rules:
 - **Dates.** The reader takes year, month (name or number), day, time and meridiem using the table's strings, then converts the result with the existing device time zone logic, unchanged. The locale never selects a time zone.
 - **Nothing is dropped silently.** An entry whose header cannot be read is skipped and reported with a reason, such as `header-unreadable` or `unknown-entry-type`. The import fails with 422 only when no entry at all could be read. A book whose export had an unreadable entry keeps its stored notes, because that entry may have been a note.
 
-`provenance` states how each locale is known: `device-verified` strings were seen on a Kindle, `parser-fixture` strings appear in a header line from another project's public test data, and `unverified` strings come from other public sources with no real header line to confirm them.
-
 ### Languages covered
 
 The table has a locale for every language in the Kindle language menu, as listed on the maintainer's Kindle on 2026-12-26:
 
-| Kindle menu entry | Locale | Locale provenance |
+| Kindle menu entry | Locale | String evidence |
 |---|---|---|
-| Deutsch | `de` | `parser-fixture` |
-| English (United Kingdom) | `en` | `device-verified` |
-| English (United States) | `en` | `device-verified` |
-| Español | `es` | `parser-fixture` |
-| Français | `fr` | `parser-fixture` |
-| Italiano | `it` | `device-verified` |
-| 日本語 | `ja` | `parser-fixture` |
-| Nederlands | `nl` | `parser-fixture` |
-| Português (Brasil) | `pt-BR` | `parser-fixture` |
-| Русский | `ru` | `parser-fixture` |
-| 简体中文 | `zh-Hans` | `parser-fixture` |
+| Deutsch | `de` | Public examples |
+| English (United Kingdom) | `en` | English header seen on device; UK date order is a test case, not device-confirmed |
+| English (United States) | `en` | Device file |
+| Español | `es` | Public examples |
+| Français | `fr` | Public examples |
+| Italiano | `it` | Device file |
+| 日本語 | `ja` | Public examples |
+| Nederlands | `nl` | Public examples |
+| Português (Brasil) | `pt-BR` | Public examples |
+| Русский | `ru` | Public examples |
+| 简体中文 | `zh-Hans` | Public examples |
 
-Both English entries write the same header words, so they share `en`. They differ only in the date: English (United States) writes `Monday, March 2, 2026 8:41:00 PM`, while public samples show English (United Kingdom) writing the day first with a 24-hour clock, `Monday, 2 March 2026 20:41:00`. The date reader reads both orders. Every English device file seen so far uses the US order.
+Both English entries use the same header words, so they share `en`. The date reader accepts both month-first and day-first dates; the English (United Kingdom) sample in the locale matrix verifies the day-first parser behavior, but is not a device export.
 
-A `parser-fixture` locale becomes `device-verified` once a file from a Kindle set to that language confirms its strings. Another Kindle model or firmware may offer a language this menu lacks: its entries are reported as not readable, and supporting it is a table change.
+The source references used to curate the locale strings are kept here for maintainers rather than shipped in the server's embedded JSON:
+
+| Locale(s) | Evidence source(s) |
+|---|---|
+| `en` | [English device fixture](../../src/Relego.Tests/Fixtures/kindle-highlights.txt), [issue #536](https://github.com/Krusty93/relego/issues/536) |
+| `it` | [Issue #536](https://github.com/Krusty93/relego/issues/536), [KindleTools examples](https://github.com/KindleTools/kindle-tools-ts) |
+| `de` | [KindleTools examples](https://github.com/KindleTools/kindle-tools-ts), [ExportKindleClippingsToNotion](https://github.com/ansgarlichter/ExportKindleClippingsToNotion) |
+| `es`, `fr`, `nl`, `ru` | [KindleTools examples](https://github.com/KindleTools/kindle-tools-ts), [readwyn](https://github.com/marinastackllp/readwyn) |
+| `pt-BR` | [Pinned Portuguese example](https://github.com/rc2dev/fyodor/blob/b2624c5e142af2d044719b58abfb6e461c774ace/share/docs/input_demo/extract_pt-br.txt), [KindleTools examples](https://github.com/KindleTools/kindle-tools-ts) |
+| `ja` | [Example 1](https://99nyorituryo.hatenablog.com/entry/2018/03/12/233915), [example 2](https://honeshabri.hatenablog.com/entry/quote_from_kindle), [KindleTools examples](https://github.com/KindleTools/kindle-tools-ts) |
+| `zh-Hans` | [Chinese example](https://booksay.25lab.net/guide/my-clippings-txt), [KindleTools examples](https://github.com/KindleTools/kindle-tools-ts) |
+
+Another Kindle model or firmware may offer a language this menu lacks: its entries are reported as not readable, and supporting it is a table change.
 
 ## Consequences
 
@@ -105,7 +113,7 @@ A `parser-fixture` locale becomes `device-verified` once a file from a Kindle se
 - **Mixed files import.** A library whose device language changed over time imports every readable entry, and the rest are reported per entry.
 - **No host culture dependency.** Parsing gives the same result on a Windows development machine and in the Linux container.
 - **English is unchanged.** Existing English imports keep their raw positions, dates and identity; the oracle tests guard this.
-- **The table must be curated.** `unverified` locales may have gaps until someone reports a real header line. Because every header is matched against all locales, a new entry's keywords must not make another locale's headers ambiguous, and the per-locale tests must cover this.
+- **The table must be curated.** Public-example locales may have gaps until someone reports a real device header. The evidence table above distinguishes those strings from device-confirmed ones. Because every header is matched against all locales, a new entry's keywords must not make another locale's headers ambiguous, and the per-locale tests must cover this.
 - **Ordering changes for some books.** A book that mixes entries with both page and location and entries with location only used to fall back to date order, because the entries reported different counters. It is now ordered by location.
 - **Raw positions stay in the device language.** A stored position such as `posizione 100-102` is kept and shown as written; only its parsed kind and numbers are canonical.
 - **Other sources are unaffected.** Kobo imports ([ADR-008](008-kobo-reader-sqlite-source.md)) and cloud sync do not read `My Clippings.txt`.

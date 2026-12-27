@@ -3,33 +3,18 @@
 namespace Relego.Tests.Parsing;
 
 /// <summary>
-/// Covers the embedded Kindle locale table (ADR-012): every locale is complete and cites its
-/// sources, and no word reads as two things, so header recognition never depends on which locale
-/// is tried first.
+/// Covers the embedded Kindle locale table (ADR-012): every locale is complete, and no word reads
+/// as two things, so header recognition never depends on which locale is tried first.
 /// </summary>
 public sealed class KindleLocaleTableTests
 {
-    private static readonly string[] Provenances = ["device-verified", "parser-fixture", "unverified"];
-
     private static IReadOnlyList<KindleLocale> Locales => KindleLocaleTable.Default.Locales;
 
     [Fact]
-    public void Default_EnglishAndItalian_AreVerifiedAgainstFilesADeviceWrote()
-    {
-        Assert.Equal("device-verified", Locales.Single(locale => locale.Id == "en").Provenance);
-        Assert.Equal("device-verified", Locales.Single(locale => locale.Id == "it").Provenance);
-    }
-
-    [Fact]
-    public void Default_EveryLocale_HasAUniqueIdAKnownProvenanceAndAtLeastOneSource()
+    public void Default_EveryLocale_HasAUniqueIdAndName()
     {
         Assert.Equal(Locales.Count, Locales.Select(locale => locale.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
-        Assert.All(Locales, locale =>
-        {
-            Assert.Contains(locale.Provenance, Provenances);
-            Assert.NotEmpty(locale.Sources);
-            Assert.False(string.IsNullOrWhiteSpace(locale.Name));
-        });
+        Assert.All(Locales, locale => Assert.False(string.IsNullOrWhiteSpace(locale.Name)));
     }
 
     [Fact]
