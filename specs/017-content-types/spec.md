@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+**ADR**: [ADR-013 — Content Types, Source Identity and Typed Positions](../../docs/adr/013-content-types-and-source-identity.md)
+
 **Input**: User description: "Implement FR-10 of the V1 PRD: the library holds highlights from books, articles, tweets, podcasts, and supplementals as first-class source documents, so content the competitor's exports carry is stored, organized, exported, and recapped without being forced into a book. FR-10 is a prerequisite of FR-03 (Readwise CSV/Markdown migration)." Decisions taken while specifying: the user can retype a source manually; a source that reports no type follows the competitor's default rule extended to tweet URLs; the library stays unified, with a type badge and a type filter.
 
 ## User Scenarios & Testing *(mandatory)*
