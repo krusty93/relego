@@ -125,10 +125,6 @@ Only leading, space-separated dot-words are markers. Everything after them is
 your comment, and your spelling is kept as written even though matching ignores
 case. A note on its own, with no passage, is kept as a note.
 
-Reimporting a Kindle file can move a previously standalone note onto its
-highlight. The import reports the move, and the standalone entry is removed
-along with any weight or exclusion you set on it.
-
 :::note
 Older Relego versions saved notes as separate highlights with a `[my note] `
 prefix. That prefix is retired: an existing library is converted once on
