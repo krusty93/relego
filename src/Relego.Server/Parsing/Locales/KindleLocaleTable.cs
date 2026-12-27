@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Text.Json;
 
 namespace Relego.Server.Parsing.Locales;
@@ -33,6 +33,24 @@ public sealed class KindleLocaleTable
                 .Distinct()
                 .OrderByDescending(pattern => pattern.Prefix.Length + pattern.Suffix.Length),
         ];
+        MonthNumbers = ReadMonths(Locales);
+        Meridiems =
+        [
+            .. Locales
+                .SelectMany(locale => (locale.Meridiem?.Am ?? []).Select(marker => (marker, Meridiem.Am))
+                    .Concat((locale.Meridiem?.Pm ?? []).Select(marker => (marker, Meridiem.Pm))))
+                .Distinct()
+                .OrderByDescending(entry => entry.marker.Length),
+        ];
+        DateMarkers =
+        [
+            .. Locales
+                .SelectMany(locale => (locale.DateMarkers?.Year ?? []).Select(marker => (marker, DatePart.Year))
+                    .Concat((locale.DateMarkers?.Month ?? []).Select(marker => (marker, DatePart.Month)))
+                    .Concat((locale.DateMarkers?.Day ?? []).Select(marker => (marker, DatePart.Day))))
+                .Distinct()
+                .OrderByDescending(entry => entry.marker.Length),
+        ];
     }
 
     /// <summary>The table embedded in the server.</summary>
@@ -49,6 +67,15 @@ public sealed class KindleLocaleTable
 
     /// <summary>The page and location forms of every locale, most specific first.</summary>
     public IReadOnlyList<PositionPattern> PositionPatterns { get; }
+
+    /// <summary>Every month name of every locale, matched without case, mapped to its month number.</summary>
+    internal IReadOnlyDictionary<string, int> MonthNumbers { get; }
+
+    /// <summary>Every morning and afternoon marker, longest first.</summary>
+    internal IReadOnlyList<(string Marker, Meridiem Meridiem)> Meridiems { get; }
+
+    /// <summary>Every marker following the year, month or day of a numeric date, longest first.</summary>
+    internal IReadOnlyList<(string Marker, DatePart Part)> DateMarkers { get; }
 
     /// <summary>Reads a table from JSON in the embedded resource's format.</summary>
     /// <param name="json">The table as JSON.</param>
@@ -69,6 +96,27 @@ public sealed class KindleLocaleTable
         using var reader = new StreamReader(stream);
 
         return Parse(reader.ReadToEnd());
+    }
+
+    private static Dictionary<string, int> ReadMonths(IEnumerable<KindleLocale> locales)
+    {
+        var months = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var locale in locales)
+        {
+            for (var index = 0; index < locale.Months.Count; index++)
+            {
+                foreach (var name in locale.Months[index])
+                {
+                    if (!months.TryAdd(name, index + 1) && months[name] != index + 1)
+                    {
+                        throw new InvalidOperationException(
+                            $"Month name '{name}' of locale '{locale.Id}' already names month {months[name]}.");
+                    }
+                }
+            }
+        }
+
+        return months;
     }
 
     private static PositionPattern ReadPattern(string kind, string pattern)
