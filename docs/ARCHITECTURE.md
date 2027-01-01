@@ -523,3 +523,4 @@ src/landing/                # Static marketing landing page (independent from .N
 | [ADR-011](adr/011-core-architecture.md)                 | Server-side parsing, contracts-only Core     |
 | [ADR-012](adr/012-kindle-clippings-locale-table.md)     | Locale table for Kindle clippings headers    |
 | [ADR-013](adr/013-content-types-and-source-identity.md) | Content types, source identity and typed positions |
+| [ADR-014](adr/014-rest-api-conventions.md) | REST API conventions and route map |
