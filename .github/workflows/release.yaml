@@ -93,7 +93,7 @@ jobs:
         uses: ./.github/actions/discover-versioned-components
 
       - name: Set up mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           install_args: dotnet
 
@@ -143,7 +143,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           install_args: cosign
 
@@ -204,7 +204,7 @@ jobs:
           ref: ${{ inputs.tag || github.ref }}
 
       - name: Set up mise
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           install_args: node pnpm cosign
 
@@ -391,7 +391,7 @@ jobs:
       # immutable release rejects new assets and only attests the assets that
       # were present when it was published.
       - name: Create draft release
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ needs.metadata.outputs.tag }}
           name: "${{ needs.metadata.outputs.component }}/${{ needs.metadata.outputs.version }}"
